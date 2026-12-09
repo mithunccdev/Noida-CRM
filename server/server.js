@@ -20,15 +20,40 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-const JWT_SECRET = process.env.JWT_SECRET || 'crmvcare_super_secret_jwt_key_2024';
-const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || `${JWT_SECRET}_refresh`;
+const IS_PROD = process.env.NODE_ENV === 'production';
+const JWT_SECRET = process.env.JWT_SECRET || (IS_PROD ? '' : 'crmvcare_dev_secret_key_local_only');
+const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || (IS_PROD ? '' : `${JWT_SECRET}_refresh`);
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '1h';
 const JWT_REFRESH_EXPIRES_IN = process.env.JWT_REFRESH_EXPIRES_IN || '7d';
+
+if (IS_PROD) {
+  if (!JWT_SECRET || JWT_SECRET.length < 32 || JWT_SECRET.includes('replace_with')) {
+    console.error('❌ FATAL: JWT_SECRET must be set to a strong (>=32 char) secret in production.');
+    process.exit(1);
+  }
+  if (!JWT_REFRESH_SECRET || JWT_REFRESH_SECRET.length < 32 || JWT_REFRESH_SECRET.includes('replace_with')) {
+    console.error('❌ FATAL: JWT_REFRESH_SECRET must be set to a strong (>=32 char) secret in production.');
+    process.exit(1);
+  }
+}
+
+const allowedOrigins = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map(o => o.trim())
+  .filter(Boolean);
 
 app.set('trust proxy', 1);
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(compression());
-app.use(cors());
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error('CORS policy: Origin not allowed'));
+  },
+  credentials: true,
+}));
 app.use(express.json({ limit: '15mb' }));
 
 // ── Pincode Cache and Route (must be before verifyToken) ───────────
@@ -650,7 +675,7 @@ app.get('/api/users', async (req, res) => {
     res.json(users);
   } catch (e) { res.status(500).json({ message: e.message }); }
 });
-app.post('/api/users', async (req, res) => {
+app.post('/api/users', requireAdmin, async (req, res) => {
   try {
     const body = { ...req.body };
     body.username = (body.username || '').trim();
@@ -667,24 +692,32 @@ app.post('/api/users', async (req, res) => {
     res.status(201).json(safeUser);
   } catch (e) { res.status(400).json({ message: e.message }); }
 });
-app.put('/api/users/:id', async (req, res) => {
+app.put('/api/users/:id', requireAdmin, async (req, res) => {
   try {
     const update = { ...req.body };
     if (update.password) {
+      if (String(update.password).length < 8) {
+        return res.status(400).json({ message: 'Password must be at least 8 characters.' });
+      }
       update.password = await bcrypt.hash(update.password, 10);
     } else {
       delete update.password;
     }
     delete update.confirmPassword;
     const user = await User.findByIdAndUpdate(req.params.id, update, { new: true, exclude: ['password'] });
+    await cacheDel(`user_me:${req.params.id}`);
     res.json(user);
   } catch (e) { res.status(400).json({ message: e.message }); }
 });
-app.delete('/api/users/:id', async (req, res) => {
-  try { await User.findByIdAndDelete(req.params.id); res.json({ success: true }); }
+app.delete('/api/users/:id', requireAdmin, async (req, res) => {
+  try {
+    await User.findByIdAndDelete(req.params.id);
+    await cacheDel(`user_me:${req.params.id}`);
+    res.json({ success: true });
+  }
   catch (e) { res.status(500).json({ message: e.message }); }
 });
-app.post('/api/users/bulk', async (req, res) => {
+app.post('/api/users/bulk', requireAdmin, async (req, res) => {
   try {
     const data = req.body;
     if (!Array.isArray(data) || data.length === 0) {
@@ -2029,6 +2062,27 @@ if (fs.existsSync(distPath)) {
   });
 }
 
-app.listen(PORT, '0.0.0.0', () => {
+const httpServer = app.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 Server running on port ${PORT} [db=${dbMode}, redis=${getRedisStatus()}]`);
+});
+
+async function shutdown(signal) {
+  console.log(`\n${signal} received: closing HTTP server...`);
+  httpServer.close(async () => {
+    try {
+      if (db?.pool && typeof db.pool.end === 'function') {
+        await db.pool.end();
+      }
+    } catch (e) {
+      console.error('Error closing DB pool:', e.message);
+    }
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 10000).unref();
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled Promise Rejection:', reason);
 });
