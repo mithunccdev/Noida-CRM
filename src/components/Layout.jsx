@@ -243,7 +243,7 @@ export default function Layout({ user, children, onLogout }) {
       )}
       {/* Sidebar */}
       <aside
-        className={`sidebar-scroll fixed md:static inset-y-0 left-0 z-40 flex flex-col overflow-y-auto transition-all duration-300 shadow-xl print:hidden ${
+        className={`sidebar-scroll fixed md:static inset-y-0 left-0 z-40 flex flex-col overflow-y-auto transition-all duration-300 shadow-xl print:hidden pt-[max(env(safe-area-inset-top,0px),36px)] pb-[max(env(safe-area-inset-bottom,0px),16px)] md:pt-0 md:pb-0 ${
           sidebarOpen ? 'w-72 translate-x-0' : 'w-0 -translate-x-full md:translate-x-0'
         }`}
         style={{
@@ -253,8 +253,8 @@ export default function Layout({ user, children, onLogout }) {
         }}
       >
         {/* User profile */}
-        <div className="p-4 border-b border-white/10 bg-black/10">
-          <div className="flex items-center gap-3">
+        <div className="p-4 border-b border-white/10 bg-black/10 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-11 h-11 rounded-full bg-white/15 border border-white/25 text-white font-semibold text-sm flex items-center justify-center shrink-0 shadow-inner">
               {initials}
             </div>
@@ -268,6 +268,16 @@ export default function Layout({ user, children, onLogout }) {
               </div>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(false)}
+            className="md:hidden text-white/80 hover:text-white p-1.5 rounded-lg hover:bg-white/10 shrink-0"
+            aria-label="Close menu"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+            </svg>
+          </button>
         </div>
 
         {/* Navigation */}
@@ -280,16 +290,16 @@ export default function Layout({ user, children, onLogout }) {
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Top header */}
         <header
-          className="flex items-center justify-between px-5 py-3 shadow-sm border-b border-white/10 shrink-0 print:hidden"
+          className="flex items-center justify-between px-4 md:px-5 pt-[max(env(safe-area-inset-top,0px),36px)] pb-3.5 md:pt-3 md:pb-3 shadow-sm border-b border-white/10 shrink-0 print:hidden"
           style={{ background: 'linear-gradient(90deg, #082348 0%, #0d3670 100%)' }}
         >
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3 md:gap-4">
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="text-white/90 hover:text-white p-1.5 hover:bg-white/10 rounded-lg transition-colors"
+              className="text-white/90 hover:text-white p-2 md:p-1.5 hover:bg-white/10 rounded-lg transition-colors"
               title="Toggle Sidebar"
             >
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/>
               </svg>
             </button>
