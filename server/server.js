@@ -1416,7 +1416,57 @@ app.delete('/api/complaints/:id', async (req, res) => {
   catch (e) { res.status(500).json({ message: e.message }); }
 });
 
+async function bulkUpsertByKey(Model, data, keyField) {
+  if (!Array.isArray(data) || data.length === 0) {
+    throw new Error('Data must be a non-empty array');
+  }
+  const existingList = await Model.find({});
+  const existingMap = new Map(
+    existingList
+      .filter(item => item[keyField])
+      .map(item => [String(item[keyField]).trim().toLowerCase(), item])
+  );
+
+  // Deduplicate rows within the same CSV (latest row wins)
+  const deduped = new Map();
+  for (const raw of data) {
+    const keyVal = String(raw[keyField] || '').trim().toLowerCase();
+    if (!keyVal) continue;
+    deduped.set(keyVal, raw);
+  }
+
+  const toInsert = [];
+  let updated = 0;
+  for (const [keyVal, row] of deduped.entries()) {
+    const existing = existingMap.get(keyVal);
+    if (existing) {
+      await Model.findByIdAndUpdate(existing._id, row);
+      updated += 1;
+    } else {
+      toInsert.push(row);
+    }
+  }
+
+  let inserted = 0;
+  if (toInsert.length > 0) {
+    const res = await Model.insertMany(toInsert);
+    inserted = res.length;
+  }
+  return { success: true, count: inserted, updated };
+}
+
+app.post('/api/products/bulk', async (req, res) => {
+  try {
+    res.status(201).json(await bulkUpsertByKey(Product, req.body, 'modelNo'));
+  } catch (e) { res.status(400).json({ message: e.message }); }
+});
 makeCRUD(app, '/api/products', Product);
+
+app.post('/api/spare-parts/bulk', async (req, res) => {
+  try {
+    res.status(201).json(await bulkUpsertByKey(SparePart, req.body, 'sparePartCode'));
+  } catch (e) { res.status(400).json({ message: e.message }); }
+});
 makeCRUD(app, '/api/spare-parts', SparePart);
 app.post('/api/spare-part-product-mappings/bulk', async (req, res) => {
   try {

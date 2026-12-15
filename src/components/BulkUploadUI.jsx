@@ -53,8 +53,14 @@ export default function BulkUploadUI({ type, fields, templateName, templateNote,
 
         if (data.length === 0) throw new Error('No valid data found in CSV')
         
-        await api[type].bulk(data)
-        alert(`Successfully uploaded ${data.length} records!`)
+        const res = await api[type].bulk(data)
+        const added = res?.count ?? data.length
+        const updated = res?.updated ?? 0
+        alert(
+          updated > 0
+            ? `Bulk upload complete: ${added} added, ${updated} updated!`
+            : `Successfully uploaded ${added} records!`
+        )
         if (onComplete) onComplete()
       } catch (err) {
         setError(err.message)
