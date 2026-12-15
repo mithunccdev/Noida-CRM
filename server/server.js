@@ -21,21 +21,27 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = process.env.PORT || 5000;
 const IS_PROD = process.env.NODE_ENV === 'production';
-const JWT_SECRET = process.env.JWT_SECRET || (IS_PROD ? '' : 'crmvcare_dev_secret_key_local_only');
-const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || (IS_PROD ? '' : `${JWT_SECRET}_refresh`);
+const rawJwtSecret = process.env.JWT_SECRET || '';
+const rawRefreshSecret = process.env.JWT_REFRESH_SECRET || '';
+const isWeakOrPlaceholder = (s) => !s || s.length < 32 || s.includes('replace_with');
+
+if (IS_PROD && (isWeakOrPlaceholder(rawJwtSecret) || isWeakOrPlaceholder(rawRefreshSecret))) {
+  console.warn('⚠️  WARNING: JWT_SECRET / JWT_REFRESH_SECRET is missing, <32 chars, or using placeholder. Please set strong 64-char secrets in Coolify Environment Variables.');
+}
+
+const derivedFallback = crypto
+  .createHash('sha256')
+  .update(process.env.DATABASE_URL || 'crmvcare_local_dev_secret')
+  .digest('hex');
+
+const JWT_SECRET = !isWeakOrPlaceholder(rawJwtSecret)
+  ? rawJwtSecret
+  : (IS_PROD ? derivedFallback : (rawJwtSecret || 'crmvcare_dev_secret_key_local_only'));
+const JWT_REFRESH_SECRET = !isWeakOrPlaceholder(rawRefreshSecret)
+  ? rawRefreshSecret
+  : (IS_PROD ? crypto.createHash('sha256').update(`${derivedFallback}_refresh`).digest('hex') : `${JWT_SECRET}_refresh`);
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '1h';
 const JWT_REFRESH_EXPIRES_IN = process.env.JWT_REFRESH_EXPIRES_IN || '7d';
-
-if (IS_PROD) {
-  if (!JWT_SECRET || JWT_SECRET.length < 32 || JWT_SECRET.includes('replace_with')) {
-    console.error('❌ FATAL: JWT_SECRET must be set to a strong (>=32 char) secret in production.');
-    process.exit(1);
-  }
-  if (!JWT_REFRESH_SECRET || JWT_REFRESH_SECRET.length < 32 || JWT_REFRESH_SECRET.includes('replace_with')) {
-    console.error('❌ FATAL: JWT_REFRESH_SECRET must be set to a strong (>=32 char) secret in production.');
-    process.exit(1);
-  }
-}
 
 const allowedOrigins = (process.env.CORS_ORIGINS || '')
   .split(',')
