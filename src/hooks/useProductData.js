@@ -14,6 +14,7 @@ export function useProductData() {
   const [allGroups, setAllGroups] = useState([])
   const [allProducts, setAllProducts] = useState([])
   const [allSpareParts, setAllSpareParts] = useState([])
+  const [sparePartProductMappings, setSparePartProductMappings] = useState([])
   const [loadingProductData, setLoadingProductData] = useState(true)
 
   useEffect(() => {
@@ -22,12 +23,14 @@ export function useProductData() {
       api.productGroups.list(),
       api.products.list(),
       api.spareParts.list(),
+      api.sparePartProductMappings.list().catch(() => []),
     ])
-      .then(([cats, grps, prods, spares]) => {
+      .then(([cats, grps, prods, spares, mappings]) => {
         setCategories(cats.filter(c => c.status === 'Active'))
         setAllGroups(grps.filter(g => g.status === 'Active'))
         setAllProducts(prods.filter(p => !p.status || p.status === 'Active'))
         setAllSpareParts(spares.filter(s => !s.status || s.status === 'Active'))
+        setSparePartProductMappings((mappings || []).filter(m => !m.status || m.status === 'Active'))
       })
       .catch(console.error)
       .finally(() => setLoadingProductData(false))
@@ -47,14 +50,32 @@ export function useProductData() {
     return list
   }
 
-  /** Returns spare parts that match the selected category, group & product */
-  const getSpareParts = (categoryName, groupName, productName) => {
+  /** Returns spare parts mapped to the selected product via SparePartProductMapping (with fallback to legacy s.product) */
+  const getSpareParts = (categoryName, groupName, productRef) => {
+    if (productRef) {
+      const matchedProd = allProducts.find(p => p.modelNo === productRef || p.productName === productRef)
+      const prodNames = new Set([productRef, matchedProd?.productName, matchedProd?.modelNo].filter(Boolean))
+
+      const mappedSpares = sparePartProductMappings.filter(
+        m => prodNames.has(m.productModelNo) || prodNames.has(m.productName)
+      )
+      const mappedCodes = new Set(mappedSpares.map(m => m.sparePartCode).filter(Boolean))
+      const mappedNames = new Set(mappedSpares.map(m => m.sparePartName).filter(Boolean))
+
+      return allSpareParts.filter(s => {
+        const mappingMatch =
+          (s.sparePartCode && mappedCodes.has(s.sparePartCode)) ||
+          (s.sparePartName && mappedNames.has(s.sparePartName))
+        const legacyMatch = Boolean(s.product && prodNames.has(s.product))
+        return mappingMatch || legacyMatch
+      })
+    }
+
     let list = allSpareParts
     if (categoryName) list = list.filter(s => s.category === categoryName)
     if (groupName) list = list.filter(s => s.productGroup === groupName)
-    if (productName) list = list.filter(s => s.product === productName)
     return list
   }
 
-  return { categories, allGroups, allProducts, allSpareParts, getGroups, getProducts, getSpareParts, loadingProductData }
+  return { categories, allGroups, allProducts, allSpareParts, sparePartProductMappings, getGroups, getProducts, getSpareParts, loadingProductData }
 }

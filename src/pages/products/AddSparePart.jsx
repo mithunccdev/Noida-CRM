@@ -6,27 +6,30 @@ import BulkUploadUI from '../../components/BulkUploadUI'
 
 import { useProductData } from '../../hooks/useProductData'
 
+const TAX_GROUPS = [
+  { value: 't0', label: 't0 (0%)' },
+  { value: 't5', label: 't5 (5%)' },
+  { value: 't12', label: 't12 (12%)' },
+  { value: 't18', label: 't18 (18%)' },
+  { value: 't28', label: 't28 (28%)' },
+]
+
 export default function AddSparePart() {
   const navigate = useNavigate()
-  const { categories, getGroups, getProducts, loadingProductData } = useProductData()
+  const { categories, getGroups, loadingProductData } = useProductData()
   const [form, setForm] = useState({ 
     sparePartName: '', sparePartCode: '', 
-    category: '', productGroup: '', product: '', 
-    hsn: '', description: '' 
+    category: '', productGroup: '', 
+    hsn: '', mrp: '', dp: '', ewp: '', warrantyMonths: '', taxGroup: '',
+    serialised: '', returnable: '', repairable: '', description: '' 
   })
   const [loading, setLoading] = useState(false)
 
   const filteredGroups = getGroups(form.category)
-  const filteredProducts = getProducts(form.category, form.productGroup)
 
   // When category changes, filter the groups
   const handleCategoryChange = (e) => {
-    setForm(f => ({ ...f, category: e.target.value, productGroup: '', product: '' }))
-  }
-
-  // When group changes, filter the products
-  const handleGroupChange = (e) => {
-    setForm(f => ({ ...f, productGroup: e.target.value, product: '' }))
+    setForm(f => ({ ...f, category: e.target.value, productGroup: '' }))
   }
 
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }))
@@ -53,7 +56,8 @@ export default function AddSparePart() {
 
         <BulkUploadUI 
           type="spareParts" 
-          fields={['sparePartName', 'sparePartCode', 'category', 'productGroup', 'product', 'hsn', 'description']} 
+          fields={['sparePartName', 'sparePartCode', 'category', 'productGroup', 'hsn', 'mrp', 'dp', 'ewp', 'warrantyMonths', 'taxGroup', 'serialised', 'returnable', 'repairable', 'description']}
+          templateNote="warrantyMonths: 12 = 1 year · taxGroup: t18 = 18%, t5 = 5% · serialised/returnable/repairable: y = Yes, n = No"
           onComplete={() => navigate('/spare-part-list')} 
         />
 
@@ -75,7 +79,7 @@ export default function AddSparePart() {
 
         <form onSubmit={handleSubmit}>
           {/* Cascading dropdowns */}
-          <div className="grid grid-cols-3 gap-6 mb-5">
+          <div className="grid grid-cols-2 gap-6 mb-5">
             <div className="flex flex-col gap-1">
               <label className="text-sm text-gray-500">Product Category <span className="text-red-500">*</span></label>
               <SearchableSelect required value={form.category} onChange={handleCategoryChange}
@@ -91,25 +95,42 @@ export default function AddSparePart() {
                   <span className="text-orange-500 text-xs ml-2">(No groups)</span>
                 )}
               </label>
-              <SearchableSelect required value={form.productGroup} onChange={handleGroupChange}
+              <SearchableSelect required value={form.productGroup} onChange={set('productGroup')}
                 disabled={!form.category}
                 className={`border border-gray-300 rounded px-2 py-2 text-sm bg-white ${!form.category ? 'opacity-50 cursor-not-allowed' : ''}`}>
                 <option value="">{form.category ? 'Select Group' : '— Select category first —'}</option>
                 {filteredGroups.map(g => <option key={g._id} value={g.name}>{g.name}</option>)}
               </SearchableSelect>
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 mb-5">
             <div className="flex flex-col gap-1">
-              <label className="text-sm text-gray-500">
-                Product Model
-                {form.productGroup && filteredProducts.length === 0 && (
-                  <span className="text-orange-500 text-xs ml-2">(No products)</span>
-                )}
-              </label>
-              <SearchableSelect required value={form.product} onChange={set('product')}
-                disabled={!form.productGroup}
-                className={`border border-gray-300 rounded px-2 py-2 text-sm bg-white ${!form.productGroup ? 'opacity-50 cursor-not-allowed' : ''}`}>
-                <option value="">{form.productGroup ? 'Select Product' : '— Select group first —'}</option>
-                {filteredProducts.map(p => <option key={p._id} value={p.productName}>{p.productName}</option>)}
+              <label className="text-sm text-gray-500">MRP <span className="text-red-500">*</span></label>
+              <input type="number" min="0" step="0.01" required value={form.mrp} onChange={set('mrp')} placeholder="0.00"
+                className="border border-gray-300 rounded px-2 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-sm text-gray-500">DP <span className="text-red-500">*</span></label>
+              <input type="number" min="0" step="0.01" required value={form.dp} onChange={set('dp')} placeholder="0.00"
+                className="border border-gray-300 rounded px-2 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-sm text-gray-500">EWP <span className="text-red-500">*</span></label>
+              <input type="number" min="0" step="0.01" required value={form.ewp} onChange={set('ewp')} placeholder="0.00"
+                className="border border-gray-300 rounded px-2 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-sm text-gray-500">Warranty (Months) <span className="text-red-500">*</span></label>
+              <input type="number" min="0" step="1" required value={form.warrantyMonths} onChange={set('warrantyMonths')} placeholder="e.g. 12 = 1 year"
+                className="border border-gray-300 rounded px-2 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-sm text-gray-500">Tax Group <span className="text-red-500">*</span></label>
+              <SearchableSelect required value={form.taxGroup} onChange={set('taxGroup')}
+                className="border border-gray-300 rounded px-2 py-2 text-sm bg-white">
+                <option value="">Select Tax Group</option>
+                {TAX_GROUPS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
               </SearchableSelect>
             </div>
           </div>
@@ -129,6 +150,67 @@ export default function AddSparePart() {
               <label className="text-sm text-gray-500">HSN Code</label>
               <input type="text" value={form.hsn} onChange={set('hsn')}
                 className="border border-gray-300 rounded px-2 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 mb-5">
+            <div className="flex flex-col gap-1">
+              <label className="text-sm text-gray-500">MRP <span className="text-red-500">*</span></label>
+              <input type="number" min="0" step="0.01" required value={form.mrp} onChange={set('mrp')} placeholder="0.00"
+                className="border border-gray-300 rounded px-2 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-sm text-gray-500">DP <span className="text-red-500">*</span></label>
+              <input type="number" min="0" step="0.01" required value={form.dp} onChange={set('dp')} placeholder="0.00"
+                className="border border-gray-300 rounded px-2 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-sm text-gray-500">EWP <span className="text-red-500">*</span></label>
+              <input type="number" min="0" step="0.01" required value={form.ewp} onChange={set('ewp')} placeholder="0.00"
+                className="border border-gray-300 rounded px-2 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-sm text-gray-500">Warranty (Months) <span className="text-red-500">*</span></label>
+              <input type="number" min="0" step="1" required value={form.warrantyMonths} onChange={set('warrantyMonths')} placeholder="e.g. 12 = 1 year"
+                className="border border-gray-300 rounded px-2 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-sm text-gray-500">Tax Group <span className="text-red-500">*</span></label>
+              <SearchableSelect required value={form.taxGroup} onChange={set('taxGroup')}
+                className="border border-gray-300 rounded px-2 py-2 text-sm bg-white">
+                <option value="">Select Tax Group</option>
+                {TAX_GROUPS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+              </SearchableSelect>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-6 mb-5">
+            <div className="flex flex-col gap-1">
+              <label className="text-sm text-gray-500">Serialised <span className="text-red-500">*</span></label>
+              <SearchableSelect required value={form.serialised} onChange={set('serialised')}
+                className="border border-gray-300 rounded px-2 py-2 text-sm bg-white">
+                <option value="">Select Yes / No</option>
+                <option value="Yes">Yes</option>
+                <option value="No">No</option>
+              </SearchableSelect>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-sm text-gray-500">Returnable <span className="text-red-500">*</span></label>
+              <SearchableSelect required value={form.returnable} onChange={set('returnable')}
+                className="border border-gray-300 rounded px-2 py-2 text-sm bg-white">
+                <option value="">Select Yes / No</option>
+                <option value="Yes">Yes</option>
+                <option value="No">No</option>
+              </SearchableSelect>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-sm text-gray-500">Repairable <span className="text-red-500">*</span></label>
+              <SearchableSelect required value={form.repairable} onChange={set('repairable')}
+                className="border border-gray-300 rounded px-2 py-2 text-sm bg-white">
+                <option value="">Select Yes / No</option>
+                <option value="Yes">Yes</option>
+                <option value="No">No</option>
+              </SearchableSelect>
             </div>
           </div>
 

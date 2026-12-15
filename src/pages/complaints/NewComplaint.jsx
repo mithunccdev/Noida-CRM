@@ -20,7 +20,7 @@ export default function NewComplaint() {
     registeredNumber: '', alternateNumber: '', name: '', email: '',
     address: '', pin: '', city: '', district: '', landmark: '', state: '',
     siteCategory: 'Residential', serviceType: 'Repair & Service Call', userType: 'Customer',
-    productCategory: '', productGroup: '', productModel: '', dealerShop: '',
+    productCategory: '', productGroup: '', productModel: '', productName: '', dealerShop: '',
     dealerAddress: '', invoiceType: '', invoiceAvailable: '',
     invoiceNumber: '', purchaseDate: '', serviceCenterName: '', technicianName: '', remarks: '',
   })
@@ -334,15 +334,31 @@ export default function NewComplaint() {
             </SearchableSelect>
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-sm text-gray-500">Product Model Name/Number</label>
-            <SearchableSelect value={form.productModel} onChange={e => set('productModel', e.target.value)}
+            <label className="text-sm text-gray-500">Product Model No / SKU</label>
+            <SearchableSelect
+              value={form.productModel}
+              onChange={e => {
+                const sku = e.target.value
+                const prod = getProducts(form.productCategory, form.productGroup).find(p => (p.modelNo || p.productName) === sku)
+                setForm(f => ({ ...f, productModel: sku, productName: prod?.productName || '' }))
+              }}
               disabled={!form.productGroup}
               className={`border border-gray-300 rounded px-2 py-2 text-sm bg-white ${!form.productGroup ? 'opacity-50 cursor-not-allowed' : ''}`}>
-              <option value="">{form.productGroup ? 'Select Model' : '— Select group first —'}</option>
+              <option value="">{form.productGroup ? 'Select Model No / SKU' : '— Select group first —'}</option>
               {getProducts(form.productCategory, form.productGroup).map(p => (
-                <option key={p._id} value={p.modelNo}>{p.productName} ({p.modelNo})</option>
+                <option key={p._id} value={p.modelNo || p.productName}>{p.modelNo || p.productName}</option>
               ))}
             </SearchableSelect>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-sm text-gray-500">Product Name</label>
+            <input
+              type="text"
+              readOnly
+              value={form.productName || ''}
+              placeholder="Auto-filled from SKU"
+              className="border border-gray-200 rounded px-2 py-2 text-sm bg-gray-100 text-gray-700 cursor-not-allowed"
+            />
           </div>
           <div className="flex flex-col gap-1">
             <label className="text-sm text-gray-500">Service Center</label>

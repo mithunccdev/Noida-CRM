@@ -4,12 +4,25 @@ import { useNavigate } from 'react-router-dom'
 import { api } from '../../lib/api'
 import { useProductData } from '../../hooks/useProductData'
 
+const TAX_GROUPS = [
+  { value: 't0', label: 't0 (0%)' },
+  { value: 't5', label: 't5 (5%)' },
+  { value: 't12', label: 't12 (12%)' },
+  { value: 't18', label: 't18 (18%)' },
+  { value: 't28', label: 't28 (28%)' },
+]
+
 const columns = [
   { key: 'productName', label: 'Product Name' },
   { key: 'modelNo', label: 'Model No' },
   { key: 'category', label: 'Category' },
   { key: 'productGroup', label: 'Product Group' },
   { key: 'hsn', label: 'HSN Code' },
+  { key: 'mrp', label: 'MRP' },
+  { key: 'dp', label: 'DP' },
+  { key: 'ewp', label: 'EWP' },
+  { key: 'warrantyMonths', label: 'Warranty (Months)' },
+  { key: 'taxGroup', label: 'Tax Group' },
 ]
 
 export default function ProductList() {
@@ -58,7 +71,7 @@ export default function ProductList() {
       {/* Edit Modal */}
       {editingId && (
         <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
-          <div className="bg-white rounded shadow-xl p-6 w-[500px]">
+          <div className="bg-white rounded shadow-xl p-6 w-[620px] max-h-[90vh] overflow-y-auto">
             <h2 className="text-base font-semibold text-gray-700 mb-5">Edit Product</h2>
             <div className="grid grid-cols-2 gap-4 mb-4">
               {[['productName','Product Name'],['modelNo','Model No / SKU'],['hsn','HSN Code']].map(([key, label]) => (
@@ -68,6 +81,21 @@ export default function ProductList() {
                     className="border border-gray-300 rounded px-2 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white" />
                 </div>
               ))}
+              {[['mrp','MRP'],['dp','DP'],['ewp','EWP'],['warrantyMonths','Warranty (Months)']].map(([key, label]) => (
+                <div key={key} className="flex flex-col gap-1">
+                  <label className="text-sm text-gray-500">{label}</label>
+                  <input type="number" min="0" step={key === 'warrantyMonths' ? '1' : '0.01'} value={editForm[key] ?? ''} onChange={e => setEditForm(f => ({ ...f, [key]: e.target.value }))}
+                    className="border border-gray-300 rounded px-2 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white" />
+                </div>
+              ))}
+              <div className="flex flex-col gap-1">
+                <label className="text-sm text-gray-500">Tax Group</label>
+                <SearchableSelect value={editForm.taxGroup || ''} onChange={e => setEditForm(f => ({ ...f, taxGroup: e.target.value }))}
+                  className="border border-gray-300 rounded px-2 py-2 text-sm bg-white">
+                  <option value="">Select Tax Group</option>
+                  {TAX_GROUPS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+                </SearchableSelect>
+              </div>
               <div className="flex flex-col gap-1">
                 <label className="text-sm text-gray-500">Category</label>
                 <SearchableSelect value={editForm.category || ''} onChange={e => setEditForm(f => ({ ...f, category: e.target.value, productGroup: '' }))}

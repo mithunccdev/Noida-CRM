@@ -14,6 +14,7 @@ import ComplaintDocuments from './pages/complaints/ComplaintDocuments'
 import ServiceReport from './pages/complaints/ServiceReport'
 import NewSDR from './pages/sdr/NewSDR'
 import AllSDR from './pages/sdr/AllSDR'
+import SDRMapping from './pages/sdr/SDRMapping'
 import AddProduct from './pages/products/AddProduct'
 import ProductList from './pages/products/ProductList'
 import AddDealerShop from './pages/dealer/AddDealerShop'
@@ -23,6 +24,7 @@ import ProductCategoryList from './pages/products/ProductCategoryList'
 import ProductGroupList from './pages/products/ProductGroupList'
 import AddSparePart from './pages/products/AddSparePart'
 import SparePartList from './pages/products/SparePartList'
+import SparePartProductMapping from './pages/products/SparePartProductMapping'
 import AddUser from './pages/users/AddUser'
 import UsersList from './pages/users/UsersList'
 import AssignState from './pages/statemapping/AssignState'
@@ -124,12 +126,14 @@ function AppInner() {
               <Route path="/complaint/report/:id" element={<ServiceReport />} />
               <Route path="/new-sdr" element={<NewSDR />} />
               <Route path="/all-sdr" element={<AllSDR />} />
+              <Route path="/sdr-mapping" element={<SDRMapping />} />
               <Route path="/add-product" element={<AddProduct />} />
               <Route path="/product-list" element={<ProductList />} />
               <Route path="/product-category-list" element={<ProductCategoryList />} />
               <Route path="/product-group-list" element={<ProductGroupList />} />
               <Route path="/add-spare-part" element={<AddSparePart />} />
               <Route path="/spare-part-list" element={<SparePartList />} />
+              <Route path="/spare-part-product-mapping" element={<SparePartProductMapping />} />
               <Route path="/add-dealer-shop" element={<AddDealerShop />} />
               <Route path="/dealer-shop-list" element={<DealerShopList />} />
               <Route path="/distributor-mapping" element={<DealerDistributorMapping />} />

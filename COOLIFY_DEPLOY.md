@@ -1,27 +1,38 @@
-# Deploying VCare CRM to Coolify (PostgreSQL + Redis + Load-Balanced Replicas)
+# Deploying VCare CRM to Coolify (`complaints.kajariabathware.in`)
 
-This project is pre-configured for **Coolify** with **PostgreSQL 16** (connection pooling + JSONB GIN indexes), **Redis 7** (shared session/profile cache, refresh token store, token revocation blacklist, distributed login rate limiting), and multi-replica load distribution behind Coolify's Traefik proxy.
+This project is pre-configured for **Coolify** on a VPS with **PostgreSQL 16** (connection pooling + JSONB GIN indexes), **Redis 7** (shared session/profile cache, refresh token store, token revocation blacklist, distributed login rate limiting), and multi-replica load distribution behind Coolify's Traefik proxy.
 
-## Option A: Deploy with `docker-compose.yml` (Recommended — Single Stack)
-1. Push this repository to GitHub / GitLab / Gitea.
+## Step 1: DNS Setup
+In your DNS provider for `kajariabathware.in`, add an **A record**:
+- **Type**: `A`
+- **Host / Name**: `complaints`
+- **Value**: `<Your VPS Public IP>`
+- **TTL**: Auto / `300`
+
+## Step 2: Deploy with `docker-compose.yml` (Recommended — Single Stack)
+1. Push this repository (`main`) to GitHub (`https://github.com/mithunccdev/Noida-CRM.git`).
 2. In **Coolify**, click **+ New Resource → Docker Compose**.
-3. Point to your repository and `docker-compose.yml`.
-4. Under **Environment Variables**, set strong secrets (based on `.env.example`):
-   - `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`
-   - `JWT_SECRET` (e.g., `openssl rand -hex 32`)
-   - `JWT_REFRESH_SECRET` (e.g., `openssl rand -hex 32`)
+3. Connect the repository and set **Docker Compose Location** to `/docker-compose.yml`.
+4. Under **Environment Variables**, set strong production values (see `.env.example`):
+   - `POSTGRES_USER=crmuser`
+   - `POSTGRES_PASSWORD=<strong-random-password>`
+   - `POSTGRES_DB=crm_vcare`
    - `PG_POOL_MAX=25`
-5. Assign your domain to the `app` service (port `5000`) in Coolify and enable **HTTPS**.
+   - `CORS_ORIGINS=https://complaints.kajariabathware.in`
+   - `JWT_SECRET=<64-char-hex-from-openssl-rand-hex-32>`
+   - `JWT_REFRESH_SECRET=<different-64-char-hex>`
+   - `JWT_EXPIRES_IN=1h`
+   - `JWT_REFRESH_EXPIRES_IN=7d`
+5. Under **Services → `app` → Domains**, set:
+   - `https://complaints.kajariabathware.in:5000`
+   - Ensure **HTTPS / Let's Encrypt SSL** is enabled.
 6. Click **Deploy**.
-   - `app` runs **2 replicas** by default (`deploy.replicas: 2`) load-balanced by Traefik, sharing PostgreSQL and Redis so **100+ concurrent logins** are handled smoothly.
+   - `app` runs **2 replicas** by default (`deploy.replicas: 2` in `docker-compose.yml`), sharing PostgreSQL and Redis. (On a small 1–2 GB RAM VPS, you may reduce `replicas: 1` if needed.)
 
-## Option B: Deploy `Dockerfile` + Separate Coolify PostgreSQL & Redis Services
-1. Create a **PostgreSQL 16** resource and a **Redis 7** resource in Coolify.
-2. Create an **Application** resource from your repo using **Build Pack: Dockerfile** (Port `5000`).
-3. Set `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, and `JWT_REFRESH_SECRET` in the Application's Environment Variables.
-4. Set **Replicas** to `2` (or more) in Coolify's scaling settings.
-
-## Health Check & Verification
-- Health endpoint: `GET https://your-domain.com/api/health`
-  - Returns `{ "status": "ok", "db": "postgres", "redis": "connected", "instance": "<container-id>" }`.
-- Default seeded Admin credentials on fresh DB: `Admin` / `Admin@123#` (change immediately after first login via **Password** in the top bar).
+## Step 3: Health Check & First Login
+- Health check URL: `GET https://complaints.kajariabathware.in/api/health`
+  - Expected response:
+    ```json
+    { "status": "ok", "db": "postgres", "redis": "connected", "instance": "<container-id>" }
+    ```
+- Open `https://complaints.kajariabathware.in` and sign in with the seeded Admin account (`Admin` / `Admin@123#`), then immediately change the password via **Password** in the top navigation bar.

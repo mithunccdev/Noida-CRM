@@ -83,8 +83,13 @@ export default function AllSDR() {
                   {SDR_TYPES.map(t => <option key={t}>{t}</option>)}
                 </SearchableSelect>
               </div>
-              <div className="flex flex-col gap-1 col-span-2">
-                <label className="text-sm text-gray-500">SDR Value</label>
+              <div className="flex flex-col gap-1">
+                <label className="text-sm text-gray-500">{editForm.sdrType ? `${editForm.sdrType} Code` : 'SDR Code'}</label>
+                <input value={editForm.sdrCode || ''} onChange={e => setEditForm(f => ({ ...f, sdrCode: e.target.value }))}
+                  className="border border-gray-300 rounded px-2 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white" />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-sm text-gray-500">{editForm.sdrType ? `${editForm.sdrType} Value` : 'SDR Value'}</label>
                 <input value={editForm.sdrValue || ''} onChange={e => setEditForm(f => ({ ...f, sdrValue: e.target.value }))}
                   className="border border-gray-300 rounded px-2 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white" />
               </div>
@@ -157,21 +162,22 @@ export default function AllSDR() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-t border-b border-gray-200 bg-gray-50">
-                {['#','Product Category','SDR Type','SDR Value','Status','Created Date','Updated Date','Edit'].map(h => (
+                {['#','Product Category','SDR Type','SDR Code','SDR Value','Status','Created Date','Updated Date','Edit'].map(h => (
                   <th key={h} className="text-left px-3 py-2 font-semibold text-gray-600 text-xs whitespace-nowrap">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={8} className="text-center py-6 text-gray-400">Loading...</td></tr>
+                <tr><td colSpan={9} className="text-center py-6 text-gray-400">Loading...</td></tr>
               ) : paginated.length === 0 ? (
-                <tr><td colSpan={8} className="text-center py-6 text-gray-400">No records found</td></tr>
+                <tr><td colSpan={9} className="text-center py-6 text-gray-400">No records found</td></tr>
               ) : paginated.map((row, idx) => (
                 <tr key={row._id} className="border-b border-gray-100 hover:bg-gray-50">
                   <td className="px-3 py-2 text-gray-700">{(currentPage - 1) * pageSize + idx + 1}</td>
                   <td className="px-3 py-2 text-gray-700">{row.productCategory}</td>
                   <td className="px-3 py-2 text-gray-700">{row.sdrType}</td>
+                  <td className="px-3 py-2 text-blue-700 font-medium whitespace-nowrap">{row.sdrCode || '-'}</td>
                   <td className="px-3 py-2 text-gray-700">{row.sdrValue}</td>
                   <td className="px-3 py-2">
                     <span className={`px-2 py-0.5 rounded text-xs font-semibold text-white ${row.status === 'Active' ? 'bg-green-600' : 'bg-red-500'}`}>{row.status || 'Active'}</span>

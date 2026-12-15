@@ -11,12 +11,12 @@ const STATUSES = ['Active', 'Inactive']
 export default function NewSDR() {
   const navigate = useNavigate()
   const { categories, getGroups } = useProductData()
-  const [form, setForm] = useState({ productCategory: '', productGroup: '', sdrType: '', sdrValue: '', status: '' })
+  const [form, setForm] = useState({ productCategory: '', productGroup: '', sdrType: '', sdrCode: '', sdrValue: '', status: '' })
   const [loading, setLoading] = useState(false)
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
 
   const handleSubmit = async () => {
-    if (!form.productCategory || !form.productGroup || !form.sdrType || !form.sdrValue || !form.status) {
+    if (!form.productCategory || !form.productGroup || !form.sdrType || !form.sdrCode || !form.sdrValue || !form.status) {
       alert('Please fill all required fields'); return
     }
     setLoading(true)
@@ -39,10 +39,11 @@ export default function NewSDR() {
         
         <BulkUploadUI 
           type="sdr" 
-          fields={['productCategory', 'productGroup', 'sdrType', 'sdrValue', 'status']} 
+          fields={['productCategory', 'productGroup', 'sdrType', 'sdrCode', 'sdrValue', 'status']} 
+          templateNote="sdrType: Symptom / Defect / Repair · sdrCode: Symptom Code / Defect Code / Repair Code"
           onComplete={() => navigate('/all-sdr')} 
         />
-        <div className="grid grid-cols-4 gap-6 mb-5 items-end">
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-5 items-end">
           <div className="flex flex-col gap-1">
             <label className="text-sm text-gray-500">Product Category <span className="text-red-500">*</span></label>
             <SearchableSelect value={form.productCategory} onChange={e => { set('productCategory', e.target.value); set('productGroup', '') }}
@@ -69,7 +70,16 @@ export default function NewSDR() {
             </SearchableSelect>
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-sm text-gray-500">SDR Value <span className="text-red-500">*</span></label>
+            <label className="text-sm text-gray-500">
+              {form.sdrType ? `${form.sdrType} Code` : 'SDR Code (Symptom/Defect/Repair)'} <span className="text-red-500">*</span>
+            </label>
+            <input type="text" value={form.sdrCode} onChange={e => set('sdrCode', e.target.value)} placeholder="e.g. SYM-01 / DEF-01 / REP-01"
+              className="border border-gray-300 rounded px-2 py-2 text-sm bg-white focus:outline-none focus:border-blue-500" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-sm text-gray-500">
+              {form.sdrType ? `${form.sdrType} Value` : 'SDR Value'} <span className="text-red-500">*</span>
+            </label>
             <input type="text" value={form.sdrValue} onChange={e => set('sdrValue', e.target.value)}
               className="border border-gray-300 rounded px-2 py-2 text-sm bg-white focus:outline-none focus:border-blue-500" />
           </div>

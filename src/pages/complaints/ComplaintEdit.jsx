@@ -14,7 +14,7 @@ export default function ComplaintEdit() {
   const navigate = useNavigate()
   const { user: currentUser } = useAuth()
   const isServiceCenter = currentUser?.userType === 'Service Center'
-  const { categories, getGroups, getProducts, getSpareParts } = useProductData()
+  const { categories, allProducts, allSpareParts, getGroups, getProducts, getSpareParts } = useProductData()
   const { dealers } = useDealers()
   const [form, setForm] = useState(null)
   const [savedStatus, setSavedStatus] = useState('')
@@ -25,6 +25,8 @@ export default function ComplaintEdit() {
   const [technicians, setTechnicians] = useState([])
   const [serviceCenters, setServiceCenters] = useState([])
   const [scMappings, setScMappings] = useState([])
+  const [sdrMappings, setSdrMappings] = useState([])
+  const [sdrItems, setSdrItems] = useState([])
   const [docCount, setDocCount] = useState(0)
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }))
 
@@ -33,11 +35,15 @@ export default function ComplaintEdit() {
       api.users.list().catch(() => []),
       api.serviceCenterMappings.list().catch(() => []),
       api.complaintDocuments.list(id).catch(() => []),
-    ]).then(([users, mappings, docs]) => {
+      api.sdrMappings.list().catch(() => []),
+      api.sdr.list().catch(() => []),
+    ]).then(([users, mappings, docs, sdrMaps, sdrs]) => {
       setTechnicians(users.filter(u => u.userType === 'Technician'))
       setServiceCenters(users.filter(u => u.userType === 'Service Center'))
       setScMappings(mappings)
       setDocCount(docs.length)
+      setSdrMappings((sdrMaps || []).filter(m => !m.status || m.status === 'Active'))
+      setSdrItems((sdrs || []).filter(s => !s.status || s.status === 'Active'))
     })
   }, [id])
 
@@ -65,6 +71,7 @@ export default function ComplaintEdit() {
             productCategory: complaint.productCategory || '',
             productGroup: complaint.productGroup || '',
             productModel: complaint.productModel || '',
+            productName: complaint.productName || '',
             dealerShop: complaint.dealerShop || '',
             dealerAddress: complaint.dealerAddress || '',
             invoiceAvailable: complaint.invoiceAvailable || 'Not Available',
@@ -226,6 +233,60 @@ export default function ComplaintEdit() {
   if (loading) return <div className="p-8 text-gray-500">Loading complaint...</div>
   if (error) return <div className="p-8 text-red-500">Error: {error}</div>
   if (!form) return null
+
+  const activeProductGroups = (() => {
+    if (form.status === 'Closed') {
+      const grpList = [
+        ...(form.closedProducts || []).map(r => r.productGroup),
+        ...(form.closedSpareParts || []).map(r => r.productGroup),
+        ...(form.closedReplacements || []).map(r => r.productGroup),
+        form.productGroup,
+      ].filter(Boolean)
+      return Array.from(new Set(grpList))
+    }
+    return form.productGroup ? [form.productGroup] : []
+  })()
+
+  const groupSymptomRows = sdrMappings.filter(m => !m.mappingType || m.mappingType === 'group_symptom' || m.mappingType === 'combined')
+  const symptomDefectRows = sdrMappings.filter(m => !m.mappingType || m.mappingType === 'symptom_defect' || m.mappingType === 'combined')
+  const defectRepairRows = sdrMappings.filter(m => !m.mappingType || m.mappingType === 'defect_repair' || m.mappingType === 'combined')
+
+  const symptomOptions = (() => {
+    const filteredByGrp = activeProductGroups.length > 0
+      ? groupSymptomRows.filter(m => activeProductGroups.includes(m.productGroup))
+      : groupSymptomRows
+    const mapped = Array.from(new Set(filteredByGrp.map(m => m.symptom).filter(Boolean)))
+    if (mapped.length > 0) return mapped
+    if (groupSymptomRows.length > 0) return Array.from(new Set(groupSymptomRows.map(m => m.symptom).filter(Boolean)))
+    const fromSdr = Array.from(new Set(sdrItems.filter(s => s.sdrType === 'Symptom').map(s => s.sdrValue).filter(Boolean)))
+    return fromSdr.length > 0 ? fromSdr : ['Leakage', 'No Water Flow', 'Low Pressure', 'Noise', 'Physical Damage', 'Improper Installation']
+  })()
+
+  const defectOptions = (() => {
+    const pool = form.symptoms
+      ? symptomDefectRows.filter(m => m.symptom === form.symptoms)
+      : symptomDefectRows
+    const mapped = Array.from(new Set(pool.map(m => m.defect).filter(Boolean)))
+    if (mapped.length > 0) return mapped
+    if (symptomDefectRows.length === 0) {
+      const fromSdr = Array.from(new Set(sdrItems.filter(s => s.sdrType === 'Defect').map(s => s.sdrValue).filter(Boolean)))
+      return fromSdr.length > 0 ? fromSdr : ['Manufacturing Defect', 'Installation Issue', 'Wear & Tear', 'Misuse', 'Transit Damage']
+    }
+    return []
+  })()
+
+  const repairOptions = (() => {
+    const pool = form.defect
+      ? defectRepairRows.filter(m => m.defect === form.defect)
+      : defectRepairRows
+    const mapped = Array.from(new Set(pool.map(m => m.repair).filter(Boolean)))
+    if (mapped.length > 0) return mapped
+    if (defectRepairRows.length === 0) {
+      const fromSdr = Array.from(new Set(sdrItems.filter(s => s.sdrType === 'Repair').map(s => s.sdrValue).filter(Boolean)))
+      return fromSdr.length > 0 ? fromSdr : ['Replaced Part', 'Repaired on Site', 'Customer Education', 'Warranty Replacement', 'No Action Required']
+    }
+    return []
+  })()
 
   return (
     <div>
@@ -443,6 +504,7 @@ export default function ComplaintEdit() {
                               productCategory: f.productCategory || '',
                               productGroup: f.productGroup || '',
                               productModel: f.productModel || '',
+                              productName: f.productName || allProducts.find(p => p.modelNo === f.productModel || p.productName === f.productModel)?.productName || '',
                             }]
                           : f.closedProducts,
                       closedReplacements:
@@ -451,6 +513,7 @@ export default function ComplaintEdit() {
                               productCategory: f.productCategory || '',
                               productGroup: f.productGroup || '',
                               productModel: f.productModel || '',
+                              productName: f.productName || allProducts.find(p => p.modelNo === f.productModel || p.productName === f.productModel)?.productName || '',
                               quantity: 1,
                             }]
                           : f.closedReplacements,
@@ -460,6 +523,8 @@ export default function ComplaintEdit() {
                               productCategory: f.productCategory || '',
                               productGroup: f.productGroup || '',
                               productModel: f.productModel || '',
+                              productName: f.productName || allProducts.find(p => p.modelNo === f.productModel || p.productName === f.productModel)?.productName || '',
+                              sparePartCode: '',
                               sparePart: '',
                               quantity: 1,
                             }]
@@ -577,12 +642,12 @@ export default function ComplaintEdit() {
 
           {/* Row 6 (hidden when Status = Closed since Closure Type sections handle products/spares) */}
           {form.status !== 'Closed' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-5">
               <div className="flex flex-col gap-1">
                 <label className="text-sm text-gray-500">Product Category</label>
                 <SearchableSelect
                   value={form.productCategory}
-                  onChange={e => { set('productCategory')(e); set('productGroup')({ target: { value: '' } }); set('productModel')({ target: { value: '' } }) }}
+                  onChange={e => setForm(f => ({ ...f, productCategory: e.target.value, productGroup: '', productModel: '', productName: '' }))}
                   className="border border-gray-300 rounded px-2 py-2 text-sm bg-white"
                 >
                   <option value="">Select</option>
@@ -593,7 +658,7 @@ export default function ComplaintEdit() {
                 <label className="text-sm text-gray-500">Product Group</label>
                 <SearchableSelect
                   value={form.productGroup}
-                  onChange={e => { set('productGroup')(e); set('productModel')({ target: { value: '' } }) }}
+                  onChange={e => setForm(f => ({ ...f, productGroup: e.target.value, productModel: '', productName: '' }))}
                   disabled={!form.productCategory}
                   className={`border border-gray-300 rounded px-2 py-2 text-sm bg-white ${!form.productCategory ? 'opacity-50 cursor-not-allowed' : ''}`}>
                   <option value="">{form.productCategory ? 'Select Group' : '— Select category first —'}</option>
@@ -601,23 +666,42 @@ export default function ComplaintEdit() {
                 </SearchableSelect>
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-sm text-gray-500">Product Model Name/Number</label>
+                <label className="text-sm text-gray-500">Product Model No / SKU</label>
                 <SearchableSelect
                   value={form.productModel}
-                  onChange={set('productModel')}
+                  onChange={e => {
+                    const sku = e.target.value
+                    const prod = getProducts(form.productCategory, form.productGroup).find(p => (p.modelNo || p.productName) === sku)
+                    setForm(f => ({ ...f, productModel: sku, productName: prod?.productName || '' }))
+                  }}
                   disabled={!form.productGroup}
                   className={`border border-gray-300 rounded px-2 py-2 text-sm bg-white ${!form.productGroup ? 'opacity-50 cursor-not-allowed' : ''}`}>
-                  <option value="">{form.productGroup ? 'Select Model' : '— Select group first —'}</option>
+                  <option value="">{form.productGroup ? 'Select Model No / SKU' : '— Select group first —'}</option>
                   {getProducts(form.productCategory, form.productGroup).map(p => (
-                    <option key={p._id} value={p.modelNo || p.productName}>{p.productName} {p.modelNo ? `(${p.modelNo})` : ''}</option>
+                    <option key={p._id} value={p.modelNo || p.productName}>{p.modelNo || p.productName}</option>
                   ))}
                 </SearchableSelect>
               </div>
               <div className="flex flex-col gap-1">
+                <label className="text-sm text-gray-500">Product Name</label>
+                <input
+                  type="text"
+                  readOnly
+                  value={form.productName || allProducts.find(p => p.modelNo === form.productModel || p.productName === form.productModel)?.productName || ''}
+                  placeholder="Auto-filled from SKU"
+                  className="border border-gray-200 rounded px-2 py-2 text-sm bg-gray-100 text-gray-700 cursor-not-allowed"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
                 <label className="text-sm text-gray-500">Symptoms <span className="text-red-500">*</span></label>
-                <SearchableSelect value={form.symptoms} onChange={set('symptoms')} className="border border-gray-300 rounded px-2 py-2 text-sm bg-white">
+                <SearchableSelect
+                  value={form.symptoms}
+                  onChange={e => setForm(f => ({ ...f, symptoms: e.target.value, defect: '', repair: '' }))}
+                  className="border border-gray-300 rounded px-2 py-2 text-sm bg-white"
+                >
                   <option value="">Select Symptoms</option>
-                  {['Leakage', 'No Water Flow', 'Low Pressure', 'Noise', 'Physical Damage', 'Improper Installation'].map(o => <option key={o}>{o}</option>)}
+                  {form.symptoms && !symptomOptions.includes(form.symptoms) && <option value={form.symptoms}>{form.symptoms}</option>}
+                  {symptomOptions.map(o => <option key={o} value={o}>{o}</option>)}
                 </SearchableSelect>
               </div>
             </div>
@@ -676,13 +760,13 @@ export default function ComplaintEdit() {
                   }
 
                   return (
-                    <div key={idx} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end bg-white p-3 rounded-lg border border-slate-200">
+                    <div key={idx} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end bg-white p-3 rounded-lg border border-slate-200">
                       <div className="flex flex-col gap-1">
                         <label className="text-xs text-slate-600 font-medium">Product Category</label>
                         <SearchableSelect
                           disabled={isClosedOrCancelled}
                           value={row.productCategory}
-                          onChange={e => updateProdRow({ productCategory: e.target.value, productGroup: '', productModel: '' })}
+                          onChange={e => updateProdRow({ productCategory: e.target.value, productGroup: '', productModel: '', productName: '' })}
                           className="border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white"
                         >
                           <option value="">Select Category</option>
@@ -695,7 +779,7 @@ export default function ComplaintEdit() {
                         <SearchableSelect
                           disabled={isClosedOrCancelled || !row.productCategory}
                           value={row.productGroup}
-                          onChange={e => updateProdRow({ productGroup: e.target.value, productModel: '' })}
+                          onChange={e => updateProdRow({ productGroup: e.target.value, productModel: '', productName: '' })}
                           className="border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white"
                         >
                           <option value="">Select Group</option>
@@ -704,20 +788,35 @@ export default function ComplaintEdit() {
                       </div>
 
                       <div className="flex flex-col gap-1">
-                        <label className="text-xs text-slate-600 font-medium">Product Model Name/Number</label>
+                        <label className="text-xs text-slate-600 font-medium">Product Model No / SKU</label>
                         <SearchableSelect
                           disabled={isClosedOrCancelled || !row.productGroup}
                           value={row.productModel}
-                          onChange={e => updateProdRow({ productModel: e.target.value })}
+                          onChange={e => {
+                            const sku = e.target.value
+                            const prod = rowProducts.find(p => (p.modelNo || p.productName) === sku)
+                            updateProdRow({ productModel: sku, productName: prod?.productName || '' })
+                          }}
                           className="border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white"
                         >
-                          <option value="">Select Model</option>
+                          <option value="">Select SKU</option>
                           {rowProducts.map(p => (
                             <option key={p._id} value={p.modelNo || p.productName}>
-                              {p.productName} {p.modelNo ? `(${p.modelNo})` : ''}
+                              {p.modelNo || p.productName}
                             </option>
                           ))}
                         </SearchableSelect>
+                      </div>
+
+                      <div className="flex flex-col gap-1">
+                        <label className="text-xs text-slate-600 font-medium">Product Name</label>
+                        <input
+                          type="text"
+                          readOnly
+                          value={row.productName || allProducts.find(p => p.modelNo === row.productModel || p.productName === row.productModel)?.productName || ''}
+                          placeholder="Auto-filled from SKU"
+                          className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs bg-slate-100 text-slate-700 cursor-not-allowed"
+                        />
                       </div>
 
                       <div className="flex items-center justify-end">
@@ -795,14 +894,14 @@ export default function ComplaintEdit() {
                   }
 
                   return (
-                    <div key={idx} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end bg-white p-3 rounded-lg border border-slate-200">
+                    <div key={idx} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-8 gap-3 items-end bg-white p-3 rounded-lg border border-slate-200">
                       <div className="flex flex-col gap-1">
                         <label className="text-xs text-slate-600 font-medium">Product Category *</label>
                         <SearchableSelect
                           required
                           disabled={isClosedOrCancelled}
                           value={row.productCategory}
-                          onChange={e => updateSpareRow({ productCategory: e.target.value, productGroup: '', productModel: '', sparePart: '' })}
+                          onChange={e => updateSpareRow({ productCategory: e.target.value, productGroup: '', productModel: '', productName: '', sparePartCode: '', sparePart: '' })}
                           className="border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white"
                         >
                           <option value="">Select Category</option>
@@ -816,7 +915,7 @@ export default function ComplaintEdit() {
                           required
                           disabled={isClosedOrCancelled || !row.productCategory}
                           value={row.productGroup}
-                          onChange={e => updateSpareRow({ productGroup: e.target.value, productModel: '', sparePart: '' })}
+                          onChange={e => updateSpareRow({ productGroup: e.target.value, productModel: '', productName: '', sparePartCode: '', sparePart: '' })}
                           className="border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white"
                         >
                           <option value="">Select Group</option>
@@ -825,39 +924,69 @@ export default function ComplaintEdit() {
                       </div>
 
                       <div className="flex flex-col gap-1">
-                        <label className="text-xs text-slate-600 font-medium">Product Model *</label>
+                        <label className="text-xs text-slate-600 font-medium">Product Model No / SKU *</label>
                         <SearchableSelect
                           required
                           disabled={isClosedOrCancelled || !row.productGroup}
                           value={row.productModel}
-                          onChange={e => updateSpareRow({ productModel: e.target.value, sparePart: '' })}
+                          onChange={e => {
+                            const sku = e.target.value
+                            const prod = rowProducts.find(p => (p.modelNo || p.productName) === sku)
+                            updateSpareRow({ productModel: sku, productName: prod?.productName || '', sparePartCode: '', sparePart: '' })
+                          }}
                           className="border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white"
                         >
-                          <option value="">Select Model</option>
+                          <option value="">Select SKU</option>
                           {rowProducts.map(p => (
                             <option key={p._id} value={p.modelNo || p.productName}>
-                              {p.productName} {p.modelNo ? `(${p.modelNo})` : ''}
+                              {p.modelNo || p.productName}
                             </option>
                           ))}
                         </SearchableSelect>
                       </div>
 
                       <div className="flex flex-col gap-1">
-                        <label className="text-xs text-slate-600 font-medium">Spare Part *</label>
+                        <label className="text-xs text-slate-600 font-medium">Product Name *</label>
+                        <input
+                          type="text"
+                          readOnly
+                          value={row.productName || allProducts.find(p => p.modelNo === row.productModel || p.productName === row.productModel)?.productName || ''}
+                          placeholder="Auto-filled from SKU"
+                          className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs bg-slate-100 text-slate-700 cursor-not-allowed"
+                        />
+                      </div>
+
+                      <div className="flex flex-col gap-1">
+                        <label className="text-xs text-slate-600 font-medium">Spare Part SKU / Code *</label>
                         <SearchableSelect
                           required
                           disabled={isClosedOrCancelled || !row.productModel}
-                          value={row.sparePart}
-                          onChange={e => updateSpareRow({ sparePart: e.target.value })}
+                          value={row.sparePartCode || allSpareParts.find(sp => sp.sparePartName === row.sparePart)?.sparePartCode || ''}
+                          onChange={e => {
+                            const code = e.target.value
+                            const sp = rowSpares.find(s => (s.sparePartCode || s.sparePartName) === code)
+                            updateSpareRow({ sparePartCode: code, sparePart: sp?.sparePartName || '' })
+                          }}
                           className="border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white"
                         >
-                          <option value="">Select Spare Part</option>
+                          <option value="">Select Spare SKU</option>
                           {rowSpares.map(sp => (
-                            <option key={sp._id} value={sp.sparePartName}>
-                              {sp.sparePartName}{sp.sparePartCode ? ` (${sp.sparePartCode})` : ''}
+                            <option key={sp._id} value={sp.sparePartCode || sp.sparePartName}>
+                              {sp.sparePartCode || sp.sparePartName}
                             </option>
                           ))}
                         </SearchableSelect>
+                      </div>
+
+                      <div className="flex flex-col gap-1">
+                        <label className="text-xs text-slate-600 font-medium">Spare Part Name *</label>
+                        <input
+                          type="text"
+                          readOnly
+                          value={row.sparePart || ''}
+                          placeholder="Auto-filled from SKU"
+                          className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs bg-slate-100 text-slate-700 cursor-not-allowed"
+                        />
                       </div>
 
                       <div className="flex flex-col gap-1">
@@ -945,14 +1074,14 @@ export default function ComplaintEdit() {
                   }
 
                   return (
-                    <div key={idx} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end bg-white p-3 rounded-lg border border-slate-200">
+                    <div key={idx} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end bg-white p-3 rounded-lg border border-slate-200">
                       <div className="flex flex-col gap-1">
                         <label className="text-xs text-slate-600 font-medium">Product Category *</label>
                         <SearchableSelect
                           required
                           disabled={isClosedOrCancelled}
                           value={row.productCategory}
-                          onChange={e => updateRepRow({ productCategory: e.target.value, productGroup: '', productModel: '' })}
+                          onChange={e => updateRepRow({ productCategory: e.target.value, productGroup: '', productModel: '', productName: '' })}
                           className="border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white"
                         >
                           <option value="">Select Category</option>
@@ -966,7 +1095,7 @@ export default function ComplaintEdit() {
                           required
                           disabled={isClosedOrCancelled || !row.productCategory}
                           value={row.productGroup}
-                          onChange={e => updateRepRow({ productGroup: e.target.value, productModel: '' })}
+                          onChange={e => updateRepRow({ productGroup: e.target.value, productModel: '', productName: '' })}
                           className="border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white"
                         >
                           <option value="">Select Group</option>
@@ -975,21 +1104,36 @@ export default function ComplaintEdit() {
                       </div>
 
                       <div className="flex flex-col gap-1">
-                        <label className="text-xs text-slate-600 font-medium">Product Model Name/Number *</label>
+                        <label className="text-xs text-slate-600 font-medium">Product Model No / SKU *</label>
                         <SearchableSelect
                           required
                           disabled={isClosedOrCancelled || !row.productGroup}
                           value={row.productModel}
-                          onChange={e => updateRepRow({ productModel: e.target.value })}
+                          onChange={e => {
+                            const sku = e.target.value
+                            const prod = rowProducts.find(p => (p.modelNo || p.productName) === sku)
+                            updateRepRow({ productModel: sku, productName: prod?.productName || '' })
+                          }}
                           className="border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white"
                         >
-                          <option value="">Select Model</option>
+                          <option value="">Select SKU</option>
                           {rowProducts.map(p => (
                             <option key={p._id} value={p.modelNo || p.productName}>
-                              {p.productName} {p.modelNo ? `(${p.modelNo})` : ''}
+                              {p.modelNo || p.productName}
                             </option>
                           ))}
                         </SearchableSelect>
+                      </div>
+
+                      <div className="flex flex-col gap-1">
+                        <label className="text-xs text-slate-600 font-medium">Product Name *</label>
+                        <input
+                          type="text"
+                          readOnly
+                          value={row.productName || allProducts.find(p => p.modelNo === row.productModel || p.productName === row.productModel)?.productName || ''}
+                          placeholder="Auto-filled from SKU"
+                          className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs bg-slate-100 text-slate-700 cursor-not-allowed"
+                        />
                       </div>
 
                       <div className="flex flex-col gap-1">
@@ -1028,24 +1172,39 @@ export default function ComplaintEdit() {
             {form.status === 'Closed' && (
               <div className="flex flex-col gap-1">
                 <label className="text-sm text-gray-500">Symptoms <span className="text-red-500">*</span></label>
-                <SearchableSelect value={form.symptoms} onChange={set('symptoms')} className="border border-gray-300 rounded px-2 py-2 text-sm bg-white">
+                <SearchableSelect
+                  value={form.symptoms}
+                  onChange={e => setForm(f => ({ ...f, symptoms: e.target.value, defect: '', repair: '' }))}
+                  className="border border-gray-300 rounded px-2 py-2 text-sm bg-white"
+                >
                   <option value="">Select Symptoms</option>
-                  {['Leakage', 'No Water Flow', 'Low Pressure', 'Noise', 'Physical Damage', 'Improper Installation'].map(o => <option key={o}>{o}</option>)}
+                  {form.symptoms && !symptomOptions.includes(form.symptoms) && <option value={form.symptoms}>{form.symptoms}</option>}
+                  {symptomOptions.map(o => <option key={o} value={o}>{o}</option>)}
                 </SearchableSelect>
               </div>
             )}
             <div className="flex flex-col gap-1">
               <label className="text-sm text-gray-500">Defect <span className="text-red-500">*</span></label>
-              <SearchableSelect value={form.defect} onChange={set('defect')} className="border border-gray-300 rounded px-2 py-2 text-sm bg-white">
-                <option value="">Select Defect</option>
-                {['Manufacturing Defect', 'Installation Issue', 'Wear & Tear', 'Misuse', 'Transit Damage'].map(o => <option key={o}>{o}</option>)}
+              <SearchableSelect
+                value={form.defect}
+                onChange={e => setForm(f => ({ ...f, defect: e.target.value, repair: '' }))}
+                className="border border-gray-300 rounded px-2 py-2 text-sm bg-white"
+              >
+                <option value="">{form.symptoms ? 'Select Defect' : '— Select symptom first —'}</option>
+                {form.defect && !defectOptions.includes(form.defect) && <option value={form.defect}>{form.defect}</option>}
+                {defectOptions.map(o => <option key={o} value={o}>{o}</option>)}
               </SearchableSelect>
             </div>
             <div className="flex flex-col gap-1">
               <label className="text-sm text-gray-500">Repair <span className="text-red-500">*</span></label>
-              <SearchableSelect value={form.repair} onChange={set('repair')} className="border border-gray-300 rounded px-2 py-2 text-sm bg-white">
-                <option value="">Select Repair</option>
-                {['Replaced Part', 'Repaired on Site', 'Customer Education', 'Warranty Replacement', 'No Action Required'].map(o => <option key={o}>{o}</option>)}
+              <SearchableSelect
+                value={form.repair}
+                onChange={set('repair')}
+                className="border border-gray-300 rounded px-2 py-2 text-sm bg-white"
+              >
+                <option value="">{form.defect ? 'Select Repair' : '— Select defect first —'}</option>
+                {form.repair && !repairOptions.includes(form.repair) && <option value={form.repair}>{form.repair}</option>}
+                {repairOptions.map(o => <option key={o} value={o}>{o}</option>)}
               </SearchableSelect>
             </div>
             <div className="flex flex-col gap-1">

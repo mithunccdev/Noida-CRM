@@ -32,6 +32,7 @@ const NAV_ITEMS = [
         children: [
           { label: 'New SDR', path: '/new-sdr' },
           { label: 'All SDR', path: '/all-sdr' },
+          { label: 'SDR Mapping', path: '/sdr-mapping' },
         ]
       },
       {
@@ -41,6 +42,7 @@ const NAV_ITEMS = [
           { label: 'Product List', path: '/product-list' },
           { label: 'Add Spare Part', path: '/add-spare-part' },
           { label: 'Spare Part List', path: '/spare-part-list' },
+          { label: 'Spare Part Product Mapping', path: '/spare-part-product-mapping' },
           { label: 'Product Categories', path: '/product-category-list' },
           { label: 'Product Groups', path: '/product-group-list' },
         ]

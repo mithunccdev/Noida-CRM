@@ -6,10 +6,30 @@ import BulkUploadUI from '../../components/BulkUploadUI'
 
 import { useProductData } from '../../hooks/useProductData'
 
+const TAX_GROUPS = [
+  { value: 't0', label: 't0 (0%)' },
+  { value: 't5', label: 't5 (5%)' },
+  { value: 't12', label: 't12 (12%)' },
+  { value: 't18', label: 't18 (18%)' },
+  { value: 't28', label: 't28 (28%)' },
+]
+
 export default function AddProduct() {
   const navigate = useNavigate()
   const { categories, getGroups, loadingProductData } = useProductData()
-  const [form, setForm] = useState({ productName: '', modelNo: '', category: '', productGroup: '', hsn: '', description: '' })
+  const [form, setForm] = useState({
+    productName: '',
+    modelNo: '',
+    category: '',
+    productGroup: '',
+    hsn: '',
+    mrp: '',
+    dp: '',
+    ewp: '',
+    warrantyMonths: '',
+    taxGroup: '',
+    description: '',
+  })
   const [loading, setLoading] = useState(false)
 
   const filteredGroups = getGroups(form.category)
@@ -43,7 +63,8 @@ export default function AddProduct() {
 
         <BulkUploadUI 
           type="products" 
-          fields={['productName', 'modelNo', 'hsn', 'category', 'productGroup', 'description']} 
+          fields={['productName', 'modelNo', 'hsn', 'category', 'productGroup', 'mrp', 'dp', 'ewp', 'warrantyMonths', 'taxGroup', 'description']}
+          templateNote="warrantyMonths: e.g. 12 = 1 year · taxGroup: t18 = 18%, t5 = 5%"
           onComplete={() => navigate('/product-list')} 
         />
 
@@ -104,6 +125,39 @@ export default function AddProduct() {
                 className={`border border-gray-300 rounded px-2 py-2 text-sm bg-white ${!form.category ? 'opacity-50 cursor-not-allowed' : ''}`}>
                 <option value="">{form.category ? 'Select Group' : '— Select category first —'}</option>
                 {filteredGroups.map(g => <option key={g._id} value={g.name}>{g.name}</option>)}
+              </SearchableSelect>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 mb-5">
+            <div className="flex flex-col gap-1">
+              <label className="text-sm text-gray-500">MRP <span className="text-red-500">*</span></label>
+              <input type="number" min="0" step="0.01" required value={form.mrp} onChange={set('mrp')} placeholder="0.00"
+                className="border border-gray-300 rounded px-2 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-sm text-gray-500">DP <span className="text-red-500">*</span></label>
+              <input type="number" min="0" step="0.01" required value={form.dp} onChange={set('dp')} placeholder="0.00"
+                className="border border-gray-300 rounded px-2 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-sm text-gray-500">EWP <span className="text-red-500">*</span></label>
+              <input type="number" min="0" step="0.01" required value={form.ewp} onChange={set('ewp')} placeholder="0.00"
+                className="border border-gray-300 rounded px-2 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-sm text-gray-500">
+                Warranty (Months) <span className="text-red-500">*</span>
+              </label>
+              <input type="number" min="0" step="1" required value={form.warrantyMonths} onChange={set('warrantyMonths')} placeholder="e.g. 12 = 1 year"
+                className="border border-gray-300 rounded px-2 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-sm text-gray-500">Tax Group <span className="text-red-500">*</span></label>
+              <SearchableSelect required value={form.taxGroup} onChange={set('taxGroup')}
+                className="border border-gray-300 rounded px-2 py-2 text-sm bg-white">
+                <option value="">Select Tax Group</option>
+                {TAX_GROUPS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
               </SearchableSelect>
             </div>
           </div>

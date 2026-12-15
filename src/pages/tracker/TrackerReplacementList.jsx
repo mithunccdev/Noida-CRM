@@ -109,7 +109,8 @@ export default function TrackerReplacementList() {
     'Address',
     'Technician Name',
     'Category',
-    'Product',
+    'Product Model No / SKU',
+    'Product Name',
     'Quantity',
     'Remarks',
     'Status',
@@ -206,7 +207,8 @@ export default function TrackerReplacementList() {
                   <td className="py-2 px-3 text-gray-700 max-w-xs truncate" title={row.address}>{row.address}</td>
                   <td className="py-2 px-3 text-gray-700 whitespace-nowrap">{row.technician}</td>
                   <td className="py-2 px-3 text-gray-700">{row.category}</td>
-                  <td className="py-2 px-3 text-gray-700 max-w-xs truncate" title={row.product}>{row.product}</td>
+                  <td className="py-2 px-3 text-gray-700 whitespace-nowrap">{row.productModelNo || '-'}</td>
+                  <td className="py-2 px-3 text-gray-700 max-w-xs truncate" title={row.productName || row.product}>{row.productName || row.product || '-'}</td>
                   <td className="py-2 px-3 text-gray-700">{row.quantity}</td>
                   <td className="py-2 px-3 text-gray-500 max-w-xs truncate" title={row.remark}>{row.remark}</td>
                   <td className="py-2 px-3 whitespace-nowrap">

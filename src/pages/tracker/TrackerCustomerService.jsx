@@ -109,8 +109,10 @@ export default function TrackerCustomerService() {
     'Address',
     'Technician Name',
     'Category',
-    'Product',
-    'Spare Part Name/Code',
+    'Product Model No / SKU',
+    'Product Name',
+    'Spare Part SKU / Code',
+    'Spare Part Name',
     'Quantity',
     'Remarks',
     'Status',
@@ -201,8 +203,10 @@ export default function TrackerCustomerService() {
                   <td className="py-2 px-3 text-gray-700 max-w-xs truncate" title={row.address}>{row.address}</td>
                   <td className="py-2 px-3 text-gray-700 whitespace-nowrap">{row.technician}</td>
                   <td className="py-2 px-3 text-gray-700">{row.category}</td>
-                  <td className="py-2 px-3 text-gray-700 max-w-xs truncate" title={row.product}>{row.product}</td>
-                  <td className="py-2 px-3 text-gray-700 max-w-xs truncate" title={row.sparePart}>{row.sparePart}</td>
+                  <td className="py-2 px-3 text-gray-700 whitespace-nowrap">{row.productModelNo || '-'}</td>
+                  <td className="py-2 px-3 text-gray-700 max-w-xs truncate" title={row.productName || row.product}>{row.productName || row.product || '-'}</td>
+                  <td className="py-2 px-3 text-gray-700 whitespace-nowrap">{row.sparePartCode || '-'}</td>
+                  <td className="py-2 px-3 text-gray-700 max-w-xs truncate" title={row.sparePartName || row.sparePart}>{row.sparePartName || row.sparePart || '-'}</td>
                   <td className="py-2 px-3 text-gray-700">{row.quantity}</td>
                   <td className="py-2 px-3 text-gray-500 max-w-xs truncate" title={row.remark}>{row.remark}</td>
                   <td className="py-2 px-3 whitespace-nowrap">

@@ -140,11 +140,26 @@ const Product = db.collection('products', {
   defaults: { status: 'Active' },
 });
 
+const normalizeYesNoFlag = (val) => {
+  const v = String(val || '').trim().toLowerCase();
+  if (v === 'y' || v === 'yes' || v === 'true' || v === '1') return 'Yes';
+  if (v === 'n' || v === 'no' || v === 'false' || v === '0') return 'No';
+  return val;
+};
+
 const SparePart = db.collection('spareparts', {
   uniqueFields: ['sparePartCode'],
   compositeUnique: [['sparePartName', 'category']],
   requiredFields: ['sparePartName'],
   defaults: { status: 'Active' },
+  beforeCreate: async (doc) => {
+    for (const key of ['serialised', 'returnable', 'repairable']) {
+      if (doc[key] !== undefined && doc[key] !== '') {
+        doc[key] = normalizeYesNoFlag(doc[key]);
+      }
+    }
+    return doc;
+  },
 });
 
 const ProductCategory = db.collection('productcategories', {
@@ -217,6 +232,14 @@ const Billing = db.collection('billings', {
 const PagePermission = db.collection('pagepermissions', {
   compositeUnique: [['scope', 'target']],
   requiredFields: ['scope', 'target'],
+});
+
+const SparePartProductMapping = db.collection('sparepartproductmappings', {
+  defaults: { status: 'Active' },
+});
+
+const SDRMapping = db.collection('sdrmappings', {
+  defaults: { status: 'Active' },
 });
 
 const HomeTemplate = db.collection('hometemplates', {
@@ -1387,6 +1410,68 @@ app.delete('/api/complaints/:id', async (req, res) => {
 
 makeCRUD(app, '/api/products', Product);
 makeCRUD(app, '/api/spare-parts', SparePart);
+app.post('/api/spare-part-product-mappings/bulk', async (req, res) => {
+  try {
+    const data = req.body;
+    if (!Array.isArray(data) || data.length === 0) {
+      throw new Error('Data must be a non-empty array');
+    }
+    const [allSpares, allProds, existing] = await Promise.all([
+      SparePart.find({}),
+      Product.find({}),
+      SparePartProductMapping.find({}),
+    ]);
+    const existingKeys = new Set(
+      existing.map(m => `${(m.sparePartCode || m.sparePartName || '').trim().toLowerCase()}::${(m.productModelNo || m.productName || '').trim().toLowerCase()}`)
+    );
+
+    const toInsert = [];
+    for (const raw of data) {
+      const spCodeRaw = (raw.sparePartCode || '').trim();
+      const spNameRaw = (raw.sparePartName || '').trim();
+      const prodSkuRaw = (raw.productModelNo || '').trim();
+      const prodNameRaw = (raw.productName || '').trim();
+
+      const spDoc = allSpares.find(s =>
+        (spCodeRaw && (s.sparePartCode || '').trim().toLowerCase() === spCodeRaw.toLowerCase()) ||
+        (spNameRaw && (s.sparePartName || '').trim().toLowerCase() === spNameRaw.toLowerCase())
+      );
+      const prodDoc = allProds.find(p =>
+        (prodSkuRaw && (p.modelNo || '').trim().toLowerCase() === prodSkuRaw.toLowerCase()) ||
+        (prodNameRaw && (p.productName || '').trim().toLowerCase() === prodNameRaw.toLowerCase())
+      );
+
+      const sparePartCode = spCodeRaw || spDoc?.sparePartCode || '';
+      const sparePartName = spNameRaw || spDoc?.sparePartName || '';
+      const productModelNo = prodSkuRaw || prodDoc?.modelNo || '';
+      const productName = prodNameRaw || prodDoc?.productName || '';
+      if ((!sparePartCode && !sparePartName) || (!productModelNo && !productName)) continue;
+
+      const dedupKey = `${(sparePartCode || sparePartName).toLowerCase()}::${(productModelNo || productName).toLowerCase()}`;
+      if (existingKeys.has(dedupKey)) continue;
+      existingKeys.add(dedupKey);
+
+      toInsert.push({
+        sparePartId: spDoc?._id || '',
+        sparePartCode,
+        sparePartName,
+        productId: prodDoc?._id || '',
+        productModelNo,
+        productName,
+        category: (raw.category || '').trim() || prodDoc?.category || spDoc?.category || '',
+        productGroup: (raw.productGroup || '').trim() || prodDoc?.productGroup || spDoc?.productGroup || '',
+        status: 'Active',
+      });
+    }
+
+    if (toInsert.length === 0) {
+      return res.status(201).json({ success: true, count: 0 });
+    }
+    const result = await SparePartProductMapping.insertMany(toInsert);
+    res.status(201).json({ success: true, count: result.length });
+  } catch (e) { res.status(400).json({ message: e.message }); }
+});
+makeCRUD(app, '/api/spare-part-product-mappings', SparePartProductMapping);
 makeCRUD(app, '/api/product-categories', ProductCategory);
 makeCRUD(app, '/api/product-groups', ProductGroup);
 
@@ -1403,6 +1488,80 @@ app.get('/api/product-groups/by-category/:category', async (req, res) => {
 
 makeCRUD(app, '/api/dealers', Dealer);
 makeCRUD(app, '/api/sdr', SDR);
+app.post('/api/sdr-mappings/bulk', async (req, res) => {
+  try {
+    const data = req.body;
+    if (!Array.isArray(data) || data.length === 0) {
+      throw new Error('Data must be a non-empty array');
+    }
+    const [existing, allSdrs] = await Promise.all([
+      SDRMapping.find({}),
+      SDR.find({}),
+    ]);
+    const findSdr = (type, code, val) => allSdrs.find(s =>
+      s.sdrType === type &&
+      ((code && (s.sdrCode || '').trim().toLowerCase() === code.toLowerCase()) ||
+       (val && (s.sdrValue || '').trim().toLowerCase() === val.toLowerCase()))
+    );
+
+    const makeKey = (m) =>
+      `${(m.mappingType || 'combined').trim().toLowerCase()}::${(m.productGroup || '').trim().toLowerCase()}::${(m.symptom || '').trim().toLowerCase()}::${(m.defect || '').trim().toLowerCase()}::${(m.repair || '').trim().toLowerCase()}`;
+    const existingKeys = new Set(existing.map(makeKey));
+
+    const toInsert = [];
+    for (const raw of data) {
+      const productCategory = (raw.productCategory || '').trim();
+      const productGroup = (raw.productGroup || '').trim();
+      const sDoc = findSdr('Symptom', (raw.symptomCode || '').trim(), (raw.symptom || '').trim());
+      const dDoc = findSdr('Defect', (raw.defectCode || '').trim(), (raw.defect || '').trim());
+      const rDoc = findSdr('Repair', (raw.repairCode || '').trim(), (raw.repair || '').trim());
+
+      const symptomCode = (raw.symptomCode || '').trim() || sDoc?.sdrCode || '';
+      const symptom = (raw.symptom || '').trim() || sDoc?.sdrValue || '';
+      const defectCode = (raw.defectCode || '').trim() || dDoc?.sdrCode || '';
+      const defect = (raw.defect || '').trim() || dDoc?.sdrValue || '';
+      const repairCode = (raw.repairCode || '').trim() || rDoc?.sdrCode || '';
+      const repair = (raw.repair || '').trim() || rDoc?.sdrValue || '';
+
+      let mappingType = (raw.mappingType || '').trim();
+      if (!mappingType) {
+        if (productGroup && symptom && !defect && !repair) mappingType = 'group_symptom';
+        else if (symptom && defect && !productGroup && !repair) mappingType = 'symptom_defect';
+        else if (defect && repair && !productGroup && !symptom) mappingType = 'defect_repair';
+        else mappingType = 'combined';
+      }
+
+      if (mappingType === 'group_symptom' && (!productGroup || !symptom)) continue;
+      if (mappingType === 'symptom_defect' && (!symptom || !defect)) continue;
+      if (mappingType === 'defect_repair' && (!defect || !repair)) continue;
+      if (!productGroup && !symptom && !defect && !repair) continue;
+
+      const doc = {
+        mappingType,
+        productCategory,
+        productGroup,
+        symptomCode,
+        symptom,
+        defectCode,
+        defect,
+        repairCode,
+        repair,
+        status: (raw.status || '').trim() || 'Active',
+      };
+      const key = makeKey(doc);
+      if (existingKeys.has(key)) continue;
+      existingKeys.add(key);
+      toInsert.push(doc);
+    }
+
+    if (toInsert.length === 0) {
+      return res.status(201).json({ success: true, count: 0 });
+    }
+    const result = await SDRMapping.insertMany(toInsert);
+    res.status(201).json({ success: true, count: result.length });
+  } catch (e) { res.status(400).json({ message: e.message }); }
+});
+makeCRUD(app, '/api/sdr-mappings', SDRMapping);
 
 app.get('/api/spare-parts-tracker', async (req, res) => {
   try {

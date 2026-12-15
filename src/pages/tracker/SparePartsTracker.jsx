@@ -13,13 +13,26 @@ const STATES = ['Andhra Pradesh','Assam','Bihar','Chandigarh','Chhattisgarh','De
 
 const SPARE_TYPES = ['FOC', 'Chargeable']
 
-const ROW_TEMPLATE = { category: '', productGroup: '', product: '', sparePart: '', spareType: '', quantity: '', linkFolder: '', remark: '' }
+const ROW_TEMPLATE = {
+  category: '',
+  productGroup: '',
+  productModelNo: '',
+  productName: '',
+  product: '',
+  sparePartCode: '',
+  sparePartName: '',
+  sparePart: '',
+  spareType: '',
+  quantity: '',
+  linkFolder: '',
+  remark: '',
+}
 
 const BLANK_FORM = { complaintNo: '', contactNo: '', customerName: '', address: '', state: '', dealer: '', dealerAddress: '', technician: '' }
 
 export default function SparePartsTracker() {
   const navigate = useNavigate()
-  const { categories, getGroups, getProducts, getSpareParts } = useProductData()
+  const { categories, allProducts, allSpareParts, getGroups, getProducts, getSpareParts } = useProductData()
   const { dealers } = useDealers()
   const [form, setForm] = useState(BLANK_FORM)
   const [rows, setRows] = useState([ROW_TEMPLATE])
@@ -55,7 +68,29 @@ export default function SparePartsTracker() {
       dealerAddress: reqItem.dealerAddress || matchedDealer?.address || '',
       technician: reqItem.technician || '',
     })
-    setRows(Array.isArray(reqItem.rows) && reqItem.rows.length > 0 ? reqItem.rows : [{ ...ROW_TEMPLATE }])
+    const mappedRows = Array.isArray(reqItem.rows) && reqItem.rows.length > 0
+      ? reqItem.rows.map(r => {
+          const matchedProd = allProducts.find(p =>
+            (r.productModelNo && p.modelNo === r.productModelNo) ||
+            (r.product && (p.modelNo === r.product || p.productName === r.product))
+          )
+          const matchedSpare = allSpareParts.find(s =>
+            (r.sparePartCode && s.sparePartCode === r.sparePartCode) ||
+            (r.sparePart && (s.sparePartCode === r.sparePart || s.sparePartName === r.sparePart))
+          )
+          return {
+            ...ROW_TEMPLATE,
+            ...r,
+            productModelNo: r.productModelNo || matchedProd?.modelNo || '',
+            productName: r.productName || matchedProd?.productName || r.product || '',
+            product: matchedProd?.productName || r.product || '',
+            sparePartCode: r.sparePartCode || matchedSpare?.sparePartCode || '',
+            sparePartName: r.sparePartName || matchedSpare?.sparePartName || r.sparePart || '',
+            sparePart: matchedSpare?.sparePartName || r.sparePart || '',
+          }
+        })
+      : [{ ...ROW_TEMPLATE }]
+    setRows(mappedRows)
     setShowForm(true)
   }
 
@@ -296,8 +331,10 @@ export default function SparePartsTracker() {
               <tr>
                 <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 whitespace-nowrap">Product Category *</th>
                 <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 whitespace-nowrap">Product Group *</th>
-                <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 whitespace-nowrap">Product Model Name/Number *</th>
-                <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 whitespace-nowrap">Spare Part Name/Code *</th>
+                <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 whitespace-nowrap">Product Model No / SKU *</th>
+                <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 whitespace-nowrap">Product Name *</th>
+                <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 whitespace-nowrap">Spare Part SKU / Code *</th>
+                <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 whitespace-nowrap">Spare Part Name *</th>
                 <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 whitespace-nowrap">Spare Type *</th>
                 <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600">Quantity *</th>
                 <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 whitespace-nowrap">Link Folder *</th>
@@ -309,39 +346,84 @@ export default function SparePartsTracker() {
               {rows.map((row, i) => (
                 <tr key={i} className="border-t border-gray-200">
                   <td className="px-3 py-2">
-                    <SearchableSelect value={row.category} onChange={e => { setRow(i, 'category', e.target.value); setRow(i, 'productGroup', ''); setRow(i, 'product', ''); setRow(i, 'sparePart', '') }}
+                    <SearchableSelect value={row.category} onChange={e => setRows(r => r.map((item, j) => j === i ? { ...item, category: e.target.value, productGroup: '', productModelNo: '', productName: '', product: '', sparePartCode: '', sparePartName: '', sparePart: '' } : item))}
                       className="border border-gray-300 rounded px-2 py-1 text-sm w-full bg-white">
                       <option value="">Select</option>
                       {categories.map(c => <option key={c._id} value={c.name}>{c.name}</option>)}
                     </SearchableSelect>
                   </td>
                   <td className="px-3 py-2">
-                    <SearchableSelect value={row.productGroup} onChange={e => { setRow(i, 'productGroup', e.target.value); setRow(i, 'product', ''); setRow(i, 'sparePart', '') }}
+                    <SearchableSelect value={row.productGroup} onChange={e => setRows(r => r.map((item, j) => j === i ? { ...item, productGroup: e.target.value, productModelNo: '', productName: '', product: '', sparePartCode: '', sparePartName: '', sparePart: '' } : item))}
                       disabled={!row.category}
                       className={`border border-gray-300 rounded px-2 py-1 text-sm w-full bg-white ${!row.category ? 'opacity-50 cursor-not-allowed' : ''}`}>
                       <option value="">{row.category ? 'Select' : '— Select category first —'}</option>
                       {getGroups(row.category).map(g => <option key={g._id} value={g.name}>{g.name}</option>)}
                     </SearchableSelect>
                   </td>
-                  <td className="px-3 py-2">
-                    <SearchableSelect value={row.product} onChange={e => { setRow(i, 'product', e.target.value); setRow(i, 'sparePart', '') }}
+                  <td className="px-3 py-2 min-w-[160px]">
+                    <SearchableSelect
+                      value={row.productModelNo || ''}
+                      onChange={e => {
+                        const sku = e.target.value
+                        const prod = getProducts(row.category, row.productGroup).find(p => (p.modelNo || p.productName) === sku)
+                        const pName = prod?.productName || ''
+                        setRows(r => r.map((item, j) => j === i ? {
+                          ...item,
+                          productModelNo: sku,
+                          productName: pName,
+                          product: pName,
+                          sparePartCode: '',
+                          sparePartName: '',
+                          sparePart: '',
+                        } : item))
+                      }}
                       disabled={!row.productGroup}
                       className={`border border-gray-300 rounded px-2 py-1 text-sm w-full bg-white ${!row.productGroup ? 'opacity-50 cursor-not-allowed' : ''}`}>
-                      <option value="">{row.productGroup ? 'Select Model' : '— Select group first —'}</option>
+                      <option value="">{row.productGroup ? 'Select Model No / SKU' : '— Select group first —'}</option>
                       {getProducts(row.category, row.productGroup).map(p => (
-                        <option key={p._id} value={p.productName}>{p.productName} ({p.modelNo})</option>
+                        <option key={p._id} value={p.modelNo || p.productName}>{p.modelNo || p.productName}</option>
                       ))}
                     </SearchableSelect>
                   </td>
-                  <td className="px-3 py-2">
-                    <SearchableSelect value={row.sparePart} onChange={e => setRow(i, 'sparePart', e.target.value)}
-                      disabled={!row.product}
-                      className={`border border-gray-300 rounded px-2 py-1 text-sm w-full bg-white ${!row.product ? 'opacity-50 cursor-not-allowed' : ''}`}>
-                      <option value="">{row.product ? 'Select Spare Part' : '— Select product first —'}</option>
-                      {getSpareParts(row.category, row.productGroup, row.product).map(s => (
-                        <option key={s._id} value={s.sparePartName}>{s.sparePartName} ({s.sparePartCode})</option>
+                  <td className="px-3 py-2 min-w-[180px]">
+                    <input
+                      type="text"
+                      readOnly
+                      value={row.productName || row.product || ''}
+                      placeholder="Auto-filled from SKU"
+                      className="border border-gray-200 rounded px-2 py-1 text-sm w-full bg-gray-100 text-gray-700 cursor-not-allowed"
+                    />
+                  </td>
+                  <td className="px-3 py-2 min-w-[160px]">
+                    <SearchableSelect
+                      value={row.sparePartCode || ''}
+                      onChange={e => {
+                        const code = e.target.value
+                        const sp = getSpareParts(row.category, row.productGroup, row.productName || row.productModelNo || row.product).find(s => (s.sparePartCode || s.sparePartName) === code)
+                        const sName = sp?.sparePartName || ''
+                        setRows(r => r.map((item, j) => j === i ? {
+                          ...item,
+                          sparePartCode: code,
+                          sparePartName: sName,
+                          sparePart: sName,
+                        } : item))
+                      }}
+                      disabled={!row.productModelNo && !row.product}
+                      className={`border border-gray-300 rounded px-2 py-1 text-sm w-full bg-white ${!row.productModelNo && !row.product ? 'opacity-50 cursor-not-allowed' : ''}`}>
+                      <option value="">{row.productModelNo || row.product ? 'Select Spare SKU' : '— Select product first —'}</option>
+                      {getSpareParts(row.category, row.productGroup, row.productName || row.productModelNo || row.product).map(s => (
+                        <option key={s._id} value={s.sparePartCode || s.sparePartName}>{s.sparePartCode || s.sparePartName}</option>
                       ))}
                     </SearchableSelect>
+                  </td>
+                  <td className="px-3 py-2 min-w-[180px]">
+                    <input
+                      type="text"
+                      readOnly
+                      value={row.sparePartName || row.sparePart || ''}
+                      placeholder="Auto-filled from SKU"
+                      className="border border-gray-200 rounded px-2 py-1 text-sm w-full bg-gray-100 text-gray-700 cursor-not-allowed"
+                    />
                   </td>
                   <td className="px-3 py-2">
                     <SearchableSelect value={row.spareType} onChange={e => setRow(i, 'spareType', e.target.value)}

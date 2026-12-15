@@ -1,17 +1,46 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { api } from '../../lib/api'
+import { useProductData } from '../../hooks/useProductData'
 
 export default function ServiceReport() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { allProducts, allSpareParts } = useProductData()
   const [complaint, setComplaint] = useState(null)
+  const [consumedMovements, setConsumedMovements] = useState([])
+  const [spareTrackerRows, setSpareTrackerRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   useEffect(() => {
-    api.complaints.get(id)
-      .then(data => setComplaint(data))
+    Promise.all([
+      api.complaints.get(id),
+      api.inventory.listMovements().catch(() => []),
+      api.sparePartsTracker.list().catch(() => []),
+    ])
+      .then(([data, movements, spTrackers]) => {
+        setComplaint(data)
+        const cmpNo = (data?.complaintNo || '').trim().toLowerCase()
+        if (cmpNo) {
+          setConsumedMovements(
+            (movements || []).filter(
+              m => m.itemType === 'SparePart' && (m.complaintNo || '').trim().toLowerCase() === cmpNo
+            )
+          )
+          const trackerItems = []
+          ;(spTrackers || [])
+            .filter(t => (t.complaintNo || '').trim().toLowerCase() === cmpNo && t.status !== 'Rejected')
+            .forEach(t => {
+              ;(t.rows || []).forEach(r => {
+                if (r.sparePart || r.sparePartName || r.sparePartCode) {
+                  trackerItems.push({ ...r, requestNo: t.requestNo || t.complaintNo, status: t.status })
+                }
+              })
+            })
+          setSpareTrackerRows(trackerItems)
+        }
+      })
       .catch(err => setError(err.message || 'Failed to load service report'))
       .finally(() => setLoading(false))
   }, [id])
@@ -58,9 +87,35 @@ export default function ServiceReport() {
   const hasReplacements = replacementRows.length > 0
   const hasClosedProducts = productRows.length > 0
 
+  const totalClosedSpareQty = spareRows.reduce((sum, r) => sum + (Number(r.quantity) || 0), 0)
+  const closedSpareNameSet = new Set(spareRows.map(r => (r.sparePart || '').trim().toLowerCase()).filter(Boolean))
+  const extraConsumedMovements = consumedMovements.filter(
+    m => !closedSpareNameSet.has((m.itemName || '').trim().toLowerCase())
+  )
+  const totalExtraConsumedQty = extraConsumedMovements.reduce((sum, m) => sum + (Number(m.quantity) || 0), 0)
+  const totalTrackerSpareQty = spareTrackerRows.reduce((sum, r) => sum + (Number(r.quantity) || 0), 0)
+
   const spareCharge = Number(complaint.spareCharge) || 0
   const serviceCharge = Number(complaint.serviceCharge) || 0
   const totalCharge = Number(complaint.totalCharge) || (spareCharge + serviceCharge)
+
+  const resolveProduct = (modelOrName, explicitName) => {
+    const prod = allProducts.find(p => p.modelNo === modelOrName || p.productName === modelOrName)
+    return {
+      sku: prod?.modelNo || modelOrName || '-',
+      name: explicitName || prod?.productName || '-',
+    }
+  }
+
+  const resolveSpare = (spareName, explicitCode) => {
+    const sp = allSpareParts.find(s => s.sparePartCode === explicitCode || s.sparePartName === spareName)
+    return {
+      code: explicitCode || sp?.sparePartCode || '-',
+      name: spareName || sp?.sparePartName || '-',
+    }
+  }
+
+  const mainProduct = resolveProduct(complaint.productModel, complaint.productName)
 
   return (
     <div className="space-y-4">
@@ -162,8 +217,12 @@ export default function ServiceReport() {
               <span className="col-span-2">{complaint.productGroup || '-'}</span>
             </div>
             <div className="grid grid-cols-3 gap-2">
-              <span className="font-semibold">Model Code / Name</span>
-              <span className="col-span-2">{complaint.productModel || '-'}</span>
+              <span className="font-semibold">Model No / SKU</span>
+              <span className="col-span-2">{mainProduct.sku}</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <span className="font-semibold">Product Name</span>
+              <span className="col-span-2">{mainProduct.name}</span>
             </div>
             <div className="grid grid-cols-3 gap-2">
               <span className="font-semibold">Service Type</span>
@@ -255,24 +314,38 @@ export default function ServiceReport() {
                   <th className="border border-sky-300 px-2 py-1">#</th>
                   <th className="border border-sky-300 px-2 py-1">Category</th>
                   <th className="border border-sky-300 px-2 py-1">Product Group</th>
-                  <th className="border border-sky-300 px-2 py-1">Product Model</th>
-                  <th className="border border-sky-300 px-2 py-1">Spare Part</th>
+                  <th className="border border-sky-300 px-2 py-1">Model No / SKU</th>
+                  <th className="border border-sky-300 px-2 py-1">Product Name</th>
+                  <th className="border border-sky-300 px-2 py-1">Spare SKU / Code</th>
+                  <th className="border border-sky-300 px-2 py-1">Spare Part Name</th>
                   <th className="border border-sky-300 px-2 py-1">Billing Type</th>
                   <th className="border border-sky-300 px-2 py-1">Quantity</th>
                 </tr>
               </thead>
               <tbody>
-                {spareRows.map((r, idx) => (
-                  <tr key={idx}>
-                    <td className="border border-sky-300 px-2 py-1">{idx + 1}</td>
-                    <td className="border border-sky-300 px-2 py-1">{r.productCategory || '-'}</td>
-                    <td className="border border-sky-300 px-2 py-1">{r.productGroup || '-'}</td>
-                    <td className="border border-sky-300 px-2 py-1">{r.productModel || '-'}</td>
-                    <td className="border border-sky-300 px-2 py-1">{r.sparePart || '-'}</td>
-                    <td className="border border-sky-300 px-2 py-1">{complaint.chargeType || '-'}</td>
-                    <td className="border border-sky-300 px-2 py-1">{r.quantity || 0}</td>
-                  </tr>
-                ))}
+                {spareRows.map((r, idx) => {
+                  const pInfo = resolveProduct(r.productModel, r.productName)
+                  const sInfo = resolveSpare(r.sparePart, r.sparePartCode)
+                  return (
+                    <tr key={idx}>
+                      <td className="border border-sky-300 px-2 py-1">{idx + 1}</td>
+                      <td className="border border-sky-300 px-2 py-1">{r.productCategory || '-'}</td>
+                      <td className="border border-sky-300 px-2 py-1">{r.productGroup || '-'}</td>
+                      <td className="border border-sky-300 px-2 py-1">{pInfo.sku}</td>
+                      <td className="border border-sky-300 px-2 py-1">{pInfo.name}</td>
+                      <td className="border border-sky-300 px-2 py-1">{sInfo.code}</td>
+                      <td className="border border-sky-300 px-2 py-1">{sInfo.name}</td>
+                      <td className="border border-sky-300 px-2 py-1">{complaint.chargeType || '-'}</td>
+                      <td className="border border-sky-300 px-2 py-1">{r.quantity || 0}</td>
+                    </tr>
+                  )
+                })}
+                <tr className="bg-sky-50 font-bold">
+                  <td colSpan={8} className="border border-sky-300 px-2 py-1 text-right">
+                    Total Spares Consumed ({spareRows.length} {spareRows.length === 1 ? 'item' : 'items'})
+                  </td>
+                  <td className="border border-sky-300 px-2 py-1">{totalClosedSpareQty}</td>
+                </tr>
               </tbody>
             </table>
           ) : hasReplacements ? (
@@ -282,20 +355,25 @@ export default function ServiceReport() {
                   <th className="border border-sky-300 px-2 py-1">#</th>
                   <th className="border border-sky-300 px-2 py-1">Category</th>
                   <th className="border border-sky-300 px-2 py-1">Product Group</th>
-                  <th className="border border-sky-300 px-2 py-1">Product Model</th>
+                  <th className="border border-sky-300 px-2 py-1">Model No / SKU</th>
+                  <th className="border border-sky-300 px-2 py-1">Product Name</th>
                   <th className="border border-sky-300 px-2 py-1">Quantity</th>
                 </tr>
               </thead>
               <tbody>
-                {replacementRows.map((r, idx) => (
-                  <tr key={idx}>
-                    <td className="border border-sky-300 px-2 py-1">{idx + 1}</td>
-                    <td className="border border-sky-300 px-2 py-1">{r.productCategory || '-'}</td>
-                    <td className="border border-sky-300 px-2 py-1">{r.productGroup || '-'}</td>
-                    <td className="border border-sky-300 px-2 py-1">{r.productModel || '-'}</td>
-                    <td className="border border-sky-300 px-2 py-1">{r.quantity || 1}</td>
-                  </tr>
-                ))}
+                {replacementRows.map((r, idx) => {
+                  const pInfo = resolveProduct(r.productModel, r.productName)
+                  return (
+                    <tr key={idx}>
+                      <td className="border border-sky-300 px-2 py-1">{idx + 1}</td>
+                      <td className="border border-sky-300 px-2 py-1">{r.productCategory || '-'}</td>
+                      <td className="border border-sky-300 px-2 py-1">{r.productGroup || '-'}</td>
+                      <td className="border border-sky-300 px-2 py-1">{pInfo.sku}</td>
+                      <td className="border border-sky-300 px-2 py-1">{pInfo.name}</td>
+                      <td className="border border-sky-300 px-2 py-1">{r.quantity || 1}</td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           ) : hasClosedProducts ? (
@@ -305,18 +383,23 @@ export default function ServiceReport() {
                   <th className="border border-sky-300 px-2 py-1">#</th>
                   <th className="border border-sky-300 px-2 py-1">Category</th>
                   <th className="border border-sky-300 px-2 py-1">Product Group</th>
-                  <th className="border border-sky-300 px-2 py-1">Product Model</th>
+                  <th className="border border-sky-300 px-2 py-1">Model No / SKU</th>
+                  <th className="border border-sky-300 px-2 py-1">Product Name</th>
                 </tr>
               </thead>
               <tbody>
-                {productRows.map((r, idx) => (
-                  <tr key={idx}>
-                    <td className="border border-sky-300 px-2 py-1">{idx + 1}</td>
-                    <td className="border border-sky-300 px-2 py-1">{r.productCategory || '-'}</td>
-                    <td className="border border-sky-300 px-2 py-1">{r.productGroup || '-'}</td>
-                    <td className="border border-sky-300 px-2 py-1">{r.productModel || '-'}</td>
-                  </tr>
-                ))}
+                {productRows.map((r, idx) => {
+                  const pInfo = resolveProduct(r.productModel, r.productName)
+                  return (
+                    <tr key={idx}>
+                      <td className="border border-sky-300 px-2 py-1">{idx + 1}</td>
+                      <td className="border border-sky-300 px-2 py-1">{r.productCategory || '-'}</td>
+                      <td className="border border-sky-300 px-2 py-1">{r.productGroup || '-'}</td>
+                      <td className="border border-sky-300 px-2 py-1">{pInfo.sku}</td>
+                      <td className="border border-sky-300 px-2 py-1">{pInfo.name}</td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           ) : (
@@ -325,19 +408,105 @@ export default function ServiceReport() {
                 <tr className="bg-sky-50">
                   <th className="border border-sky-300 px-2 py-1">Category</th>
                   <th className="border border-sky-300 px-2 py-1">Product Group</th>
-                  <th className="border border-sky-300 px-2 py-1">Product Model</th>
+                  <th className="border border-sky-300 px-2 py-1">Model No / SKU</th>
+                  <th className="border border-sky-300 px-2 py-1">Product Name</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
                   <td className="border border-sky-300 px-2 py-1">{complaint.productCategory || '-'}</td>
                   <td className="border border-sky-300 px-2 py-1">{complaint.productGroup || '-'}</td>
-                  <td className="border border-sky-300 px-2 py-1">{complaint.productModel || '-'}</td>
+                  <td className="border border-sky-300 px-2 py-1">{mainProduct.sku}</td>
+                  <td className="border border-sky-300 px-2 py-1">{mainProduct.name}</td>
                 </tr>
               </tbody>
             </table>
           )}
         </div>
+
+        {/* Additional Technician Inventory Spares Consumed (if any) */}
+        {extraConsumedMovements.length > 0 && (
+          <div className="mb-3">
+            <div className="text-center font-bold underline mb-1">Technician Inventory Spares Consumed</div>
+            <table className="w-full border-collapse border border-sky-300 text-left">
+              <thead>
+                <tr className="bg-sky-50">
+                  <th className="border border-sky-300 px-2 py-1">#</th>
+                  <th className="border border-sky-300 px-2 py-1">Spare SKU / Code</th>
+                  <th className="border border-sky-300 px-2 py-1">Spare Part Name</th>
+                  <th className="border border-sky-300 px-2 py-1">Technician</th>
+                  <th className="border border-sky-300 px-2 py-1">Condition / Reason</th>
+                  <th className="border border-sky-300 px-2 py-1">Quantity</th>
+                </tr>
+              </thead>
+              <tbody>
+                {extraConsumedMovements.map((m, idx) => (
+                  <tr key={m._id || idx}>
+                    <td className="border border-sky-300 px-2 py-1">{idx + 1}</td>
+                    <td className="border border-sky-300 px-2 py-1">{m.itemCode || '-'}</td>
+                    <td className="border border-sky-300 px-2 py-1">{m.itemName || '-'}</td>
+                    <td className="border border-sky-300 px-2 py-1">{m.ownerName || '-'}</td>
+                    <td className="border border-sky-300 px-2 py-1">{m.reason || `${m.fromCondition} → ${m.toCondition}`}</td>
+                    <td className="border border-sky-300 px-2 py-1">{m.quantity || 0}</td>
+                  </tr>
+                ))}
+                <tr className="bg-sky-50 font-bold">
+                  <td colSpan={5} className="border border-sky-300 px-2 py-1 text-right">
+                    Total Inventory Spares Consumed ({extraConsumedMovements.length} {extraConsumedMovements.length === 1 ? 'item' : 'items'})
+                  </td>
+                  <td className="border border-sky-300 px-2 py-1">{totalExtraConsumedQty}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Spare Part Requests Linked to Complaint (if not already in closedSpareParts) */}
+        {!hasSpares && spareTrackerRows.length > 0 && (
+          <div className="mb-3">
+            <div className="text-center font-bold underline mb-1">Spare Parts Requested Against Complaint</div>
+            <table className="w-full border-collapse border border-sky-300 text-left">
+              <thead>
+                <tr className="bg-sky-50">
+                  <th className="border border-sky-300 px-2 py-1">#</th>
+                  <th className="border border-sky-300 px-2 py-1">Request No</th>
+                  <th className="border border-sky-300 px-2 py-1">Model No / SKU</th>
+                  <th className="border border-sky-300 px-2 py-1">Product Name</th>
+                  <th className="border border-sky-300 px-2 py-1">Spare SKU / Code</th>
+                  <th className="border border-sky-300 px-2 py-1">Spare Part Name</th>
+                  <th className="border border-sky-300 px-2 py-1">Spare Type</th>
+                  <th className="border border-sky-300 px-2 py-1">Status</th>
+                  <th className="border border-sky-300 px-2 py-1">Quantity</th>
+                </tr>
+              </thead>
+              <tbody>
+                {spareTrackerRows.map((r, idx) => {
+                  const pInfo = resolveProduct(r.productModelNo || r.product, r.productName)
+                  const sInfo = resolveSpare(r.sparePartName || r.sparePart, r.sparePartCode)
+                  return (
+                    <tr key={idx}>
+                      <td className="border border-sky-300 px-2 py-1">{idx + 1}</td>
+                      <td className="border border-sky-300 px-2 py-1">{r.requestNo || '-'}</td>
+                      <td className="border border-sky-300 px-2 py-1">{pInfo.sku}</td>
+                      <td className="border border-sky-300 px-2 py-1">{pInfo.name}</td>
+                      <td className="border border-sky-300 px-2 py-1">{sInfo.code}</td>
+                      <td className="border border-sky-300 px-2 py-1">{sInfo.name}</td>
+                      <td className="border border-sky-300 px-2 py-1">{r.spareType || '-'}</td>
+                      <td className="border border-sky-300 px-2 py-1">{r.status || '-'}</td>
+                      <td className="border border-sky-300 px-2 py-1">{r.quantity || 0}</td>
+                    </tr>
+                  )
+                })}
+                <tr className="bg-sky-50 font-bold">
+                  <td colSpan={8} className="border border-sky-300 px-2 py-1 text-right">
+                    Total Requested Quantity ({spareTrackerRows.length} {spareTrackerRows.length === 1 ? 'item' : 'items'})
+                  </td>
+                  <td className="border border-sky-300 px-2 py-1">{totalTrackerSpareQty}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        )}
 
         {/* Payment / Service Charges Collected */}
         <div className="mb-3">

@@ -8,8 +8,8 @@ const STATES = ['Andhra Pradesh','Assam','Bihar','Chandigarh','Chhattisgarh','De
   'Uttarakhand','West Bengal','Uttar Pradesh West','Uttar Pradesh East 2']
 
 const COLS = ['#','Region/Area','Date of Spare Part requisition','Request No','Complaint No','Dealer Name',
-  'Customer Name','Contact No.','Address','Technician Name','Category','Product',
-  'Spare Part Name/Code','Spare Type','Quantity','Link Folder','Remark','Status',
+  'Customer Name','Contact No.','Address','Technician Name','Category','Product Model No / SKU','Product Name',
+  'Spare Part SKU / Code','Spare Part Name','Spare Type','Quantity','Link Folder','Remark','Status',
   'Customer Service Complaint received on','Customer Service Approval Date','Customer Service Remarks',
   'Order No','Order Date','Dispatch Invoice Number','Dispatch Date','Dispatch Remarks','Action']
 
@@ -150,8 +150,10 @@ export default function AllSparePartsTracker() {
                   <td className="py-2 px-3 text-gray-700 max-w-xs truncate" title={row.address}>{row.address}</td>
                   <td className="py-2 px-3 text-gray-700 whitespace-nowrap">{row.technician}</td>
                   <td className="py-2 px-3 text-gray-700">{row.category}</td>
-                  <td className="py-2 px-3 text-gray-700 max-w-xs truncate" title={row.product}>{row.product}</td>
-                  <td className="py-2 px-3 text-gray-700 max-w-xs truncate" title={row.sparePart}>{row.sparePart}</td>
+                  <td className="py-2 px-3 text-gray-700 whitespace-nowrap">{row.productModelNo || '-'}</td>
+                  <td className="py-2 px-3 text-gray-700 max-w-xs truncate" title={row.productName || row.product}>{row.productName || row.product || '-'}</td>
+                  <td className="py-2 px-3 text-gray-700 whitespace-nowrap">{row.sparePartCode || '-'}</td>
+                  <td className="py-2 px-3 text-gray-700 max-w-xs truncate" title={row.sparePartName || row.sparePart}>{row.sparePartName || row.sparePart || '-'}</td>
                   <td className="py-2 px-3 text-gray-500 text-xs">{row.spareType}</td>
                   <td className="py-2 px-3 text-gray-700">{row.quantity}</td>
                   <td className="py-2 px-3 text-gray-500">{row.linkFolder}</td>

@@ -11,13 +11,24 @@ const STATES = ['Andhra Pradesh','Assam','Bihar','Chandigarh','Chhattisgarh','De
   'Uttarakhand','West Bengal','Arunachal Pradesh','Meghalaya','Nagaland','Rest of Maharashtra',
   'Uttar Pradesh West','Uttar Pradesh East 2','Nepal','Manipur','Mizoram','Pondicherry','Sikkim','Tripura']
 
-const ROW_TEMPLATE = { category: '', productGroup: '', product: '', defectCode: '', manufacturingDate: '', quantity: '', linkFolder: '', remark: '' }
+const ROW_TEMPLATE = {
+  category: '',
+  productGroup: '',
+  productModelNo: '',
+  productName: '',
+  product: '',
+  defectCode: '',
+  manufacturingDate: '',
+  quantity: '',
+  linkFolder: '',
+  remark: '',
+}
 
 const BLANK_FORM = { complaintNo: '', contactNo: '', customerName: '', address: '', state: '', dispatchTo: 'dealer', dealer: '', distributorName: '', dealerAddress: '', technician: '' }
 
 export default function ReplacementTracker() {
   const navigate = useNavigate()
-  const { categories, getGroups, getProducts } = useProductData()
+  const { categories, allProducts, getGroups, getProducts } = useProductData()
   const { dealers } = useDealers()
   const [form, setForm] = useState(BLANK_FORM)
   const [rows, setRows] = useState([ROW_TEMPLATE])
@@ -59,7 +70,22 @@ export default function ReplacementTracker() {
       dealerAddress: reqItem.dealerAddress || matchedDealer?.address || '',
       technician: reqItem.technician || '',
     })
-    setRows(Array.isArray(reqItem.rows) && reqItem.rows.length > 0 ? reqItem.rows : [{ ...ROW_TEMPLATE }])
+    const mappedRows = Array.isArray(reqItem.rows) && reqItem.rows.length > 0
+      ? reqItem.rows.map(r => {
+          const matchedProd = allProducts.find(p =>
+            (r.productModelNo && p.modelNo === r.productModelNo) ||
+            (r.product && (p.modelNo === r.product || p.productName === r.product))
+          )
+          return {
+            ...ROW_TEMPLATE,
+            ...r,
+            productModelNo: r.productModelNo || matchedProd?.modelNo || '',
+            productName: r.productName || matchedProd?.productName || r.product || '',
+            product: matchedProd?.productName || r.product || '',
+          }
+        })
+      : [{ ...ROW_TEMPLATE }]
+    setRows(mappedRows)
     setShowForm(true)
   }
 
@@ -323,7 +349,8 @@ export default function ReplacementTracker() {
               <tr>
                 <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 whitespace-nowrap">Product Category *</th>
                 <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 whitespace-nowrap">Product Group *</th>
-                <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 whitespace-nowrap">Product Model Name/Number *</th>
+                <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 whitespace-nowrap">Product Model No / SKU *</th>
+                <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 whitespace-nowrap">Product Name *</th>
                 <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 whitespace-nowrap">Defect Code *</th>
                 <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 whitespace-nowrap">Manufacturing Date *</th>
                 <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600">Quantity *</th>
@@ -336,29 +363,50 @@ export default function ReplacementTracker() {
               {rows.map((row, i) => (
                 <tr key={i} className="border-t border-gray-200">
                   <td className="px-3 py-2">
-                    <SearchableSelect value={row.category} onChange={e => { setRow(i, 'category', e.target.value); setRow(i, 'productGroup', ''); setRow(i, 'product', '') }}
+                    <SearchableSelect value={row.category} onChange={e => setRows(r => r.map((item, j) => j === i ? { ...item, category: e.target.value, productGroup: '', productModelNo: '', productName: '', product: '' } : item))}
                       className="border border-gray-300 rounded px-2 py-1 text-sm w-full bg-white">
                       <option value="">Select</option>
                       {categories.map(c => <option key={c._id} value={c.name}>{c.name}</option>)}
                     </SearchableSelect>
                   </td>
                   <td className="px-3 py-2">
-                    <SearchableSelect value={row.productGroup} onChange={e => { setRow(i, 'productGroup', e.target.value); setRow(i, 'product', '') }}
+                    <SearchableSelect value={row.productGroup} onChange={e => setRows(r => r.map((item, j) => j === i ? { ...item, productGroup: e.target.value, productModelNo: '', productName: '', product: '' } : item))}
                       disabled={!row.category}
                       className={`border border-gray-300 rounded px-2 py-1 text-sm w-full bg-white ${!row.category ? 'opacity-50 cursor-not-allowed' : ''}`}>
                       <option value="">{row.category ? 'Select' : '— Select category first —'}</option>
                       {getGroups(row.category).map(g => <option key={g._id} value={g.name}>{g.name}</option>)}
                     </SearchableSelect>
                   </td>
-                  <td className="px-3 py-2">
-                    <SearchableSelect value={row.product} onChange={e => setRow(i, 'product', e.target.value)}
+                  <td className="px-3 py-2 min-w-[160px]">
+                    <SearchableSelect
+                      value={row.productModelNo || ''}
+                      onChange={e => {
+                        const sku = e.target.value
+                        const prod = getProducts(row.category, row.productGroup).find(p => (p.modelNo || p.productName) === sku)
+                        const pName = prod?.productName || ''
+                        setRows(r => r.map((item, j) => j === i ? {
+                          ...item,
+                          productModelNo: sku,
+                          productName: pName,
+                          product: pName,
+                        } : item))
+                      }}
                       disabled={!row.productGroup}
                       className={`border border-gray-300 rounded px-2 py-1 text-sm w-full bg-white ${!row.productGroup ? 'opacity-50 cursor-not-allowed' : ''}`}>
-                      <option value="">{row.productGroup ? 'Select Model' : '— Select group first —'}</option>
+                      <option value="">{row.productGroup ? 'Select Model No / SKU' : '— Select group first —'}</option>
                       {getProducts(row.category, row.productGroup).map(p => (
-                        <option key={p._id} value={p.productName}>{p.productName} ({p.modelNo})</option>
+                        <option key={p._id} value={p.modelNo || p.productName}>{p.modelNo || p.productName}</option>
                       ))}
                     </SearchableSelect>
+                  </td>
+                  <td className="px-3 py-2 min-w-[180px]">
+                    <input
+                      type="text"
+                      readOnly
+                      value={row.productName || row.product || ''}
+                      placeholder="Auto-filled from SKU"
+                      className="border border-gray-200 rounded px-2 py-1 text-sm w-full bg-gray-100 text-gray-700 cursor-not-allowed"
+                    />
                   </td>
                   <td className="px-3 py-2">
                     <input type="text" value={row.defectCode} onChange={e => setRow(i, 'defectCode', e.target.value)} placeholder="Defect details..."

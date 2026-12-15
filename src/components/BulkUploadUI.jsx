@@ -1,7 +1,16 @@
 import { useState } from 'react'
 import { api } from '../lib/api'
 
-export default function BulkUploadUI({ type, fields, onComplete }) {
+const YES_NO_FIELDS = new Set(['serialised', 'returnable', 'repairable'])
+
+const normalizeYesNo = (val) => {
+  const v = String(val || '').trim().toLowerCase()
+  if (v === 'y' || v === 'yes' || v === 'true' || v === '1') return 'Yes'
+  if (v === 'n' || v === 'no' || v === 'false' || v === '0') return 'No'
+  return val
+}
+
+export default function BulkUploadUI({ type, fields, templateName, templateNote, onComplete }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -10,7 +19,7 @@ export default function BulkUploadUI({ type, fields, onComplete }) {
     const encodedUri = encodeURI(csvContent)
     const link = document.createElement("a")
     link.setAttribute("href", encodedUri)
-    link.setAttribute("download", `${type}_template.csv`)
+    link.setAttribute("download", `${templateName || type}_template.csv`)
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
@@ -35,7 +44,9 @@ export default function BulkUploadUI({ type, fields, onComplete }) {
         const data = rows.slice(1).map(row => {
           const obj = {}
           headers.forEach((h, i) => {
-            if (h && row[i] !== undefined && row[i] !== '') obj[h] = row[i]
+            if (h && row[i] !== undefined && row[i] !== '') {
+              obj[h] = YES_NO_FIELDS.has(h) ? normalizeYesNo(row[i]) : row[i]
+            }
           })
           return obj
         }).filter(obj => Object.keys(obj).length > 0)
@@ -60,7 +71,9 @@ export default function BulkUploadUI({ type, fields, onComplete }) {
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-sm font-semibold text-blue-900">Bulk Upload</h3>
-          <p className="text-xs text-blue-700/70">Upload multiple records via CSV file</p>
+          <p className="text-xs text-blue-700/70">
+            Upload multiple records via CSV file{templateNote ? ` · ${templateNote}` : ''}
+          </p>
         </div>
         <button onClick={downloadTemplate}
           className="text-xs font-medium text-blue-600 hover:text-blue-800 flex items-center gap-1 py-1 px-2 rounded hover:bg-blue-100 transition-colors">

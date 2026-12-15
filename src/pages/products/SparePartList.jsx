@@ -4,17 +4,32 @@ import { useNavigate } from 'react-router-dom'
 import { api } from '../../lib/api'
 import { useProductData } from '../../hooks/useProductData'
 
+const TAX_GROUPS = [
+  { value: 't0', label: 't0 (0%)' },
+  { value: 't5', label: 't5 (5%)' },
+  { value: 't12', label: 't12 (12%)' },
+  { value: 't18', label: 't18 (18%)' },
+  { value: 't28', label: 't28 (28%)' },
+]
+
 const columns = [
   { key: 'sparePartName', label: 'Spare Part Name' },
   { key: 'sparePartCode', label: 'Code' },
   { key: 'category', label: 'Category' },
   { key: 'productGroup', label: 'Product Group' },
-  { key: 'product', label: 'Product' },
+  { key: 'mrp', label: 'MRP' },
+  { key: 'dp', label: 'DP' },
+  { key: 'ewp', label: 'EWP' },
+  { key: 'warrantyMonths', label: 'Warranty (Months)' },
+  { key: 'taxGroup', label: 'Tax Group' },
+  { key: 'serialised', label: 'Serialised' },
+  { key: 'returnable', label: 'Returnable' },
+  { key: 'repairable', label: 'Repairable' },
 ]
 
 export default function SparePartList() {
   const navigate = useNavigate()
-  const { categories, getGroups, getProducts } = useProductData()
+  const { categories, getGroups } = useProductData()
   const [spareParts, setSpareParts] = useState([])
   const [loading, setLoading] = useState(true)
   const [editingId, setEditingId] = useState(null)
@@ -52,7 +67,6 @@ export default function SparePartList() {
   )
 
   const filteredGroups = getGroups(editForm.category)
-  const filteredProducts = getProducts(editForm.category, editForm.productGroup)
 
   return (
     <div>
@@ -71,6 +85,21 @@ export default function SparePartList() {
                     className="border border-gray-300 rounded px-2 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white" />
                 </div>
               ))}
+              {[['mrp','MRP'],['dp','DP'],['ewp','EWP'],['warrantyMonths','Warranty (Months)']].map(([key, label]) => (
+                <div key={key} className="flex flex-col gap-1">
+                  <label className="text-sm text-gray-500">{label}</label>
+                  <input type="number" min="0" step={key === 'warrantyMonths' ? '1' : '0.01'} value={editForm[key] ?? ''} onChange={e => setEditForm(f => ({ ...f, [key]: e.target.value }))}
+                    className="border border-gray-300 rounded px-2 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white" />
+                </div>
+              ))}
+              <div className="flex flex-col gap-1">
+                <label className="text-sm text-gray-500">Tax Group</label>
+                <SearchableSelect value={editForm.taxGroup || ''} onChange={e => setEditForm(f => ({ ...f, taxGroup: e.target.value }))}
+                  className="border border-gray-300 rounded px-2 py-2 text-sm bg-white">
+                  <option value="">Select Tax Group</option>
+                  {TAX_GROUPS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+                </SearchableSelect>
+              </div>
               <div className="flex flex-col gap-1">
                 <label className="text-sm text-gray-500">Status</label>
                 <SearchableSelect value={editForm.status || 'Active'} onChange={e => setEditForm(f => ({ ...f, status: e.target.value }))}
@@ -82,7 +111,7 @@ export default function SparePartList() {
               {/* Categorization Dropdowns */}
               <div className="flex flex-col gap-1 col-span-2">
                  <label className="text-sm text-gray-500">Category</label>
-                 <SearchableSelect value={editForm.category || ''} onChange={e => setEditForm(f => ({ ...f, category: e.target.value, productGroup: '', product: '' }))}
+                 <SearchableSelect value={editForm.category || ''} onChange={e => setEditForm(f => ({ ...f, category: e.target.value, productGroup: '' }))}
                   className="border border-gray-300 rounded px-2 py-2 text-sm bg-white">
                   <option value="">Select Category</option>
                   {categories.map(c => <option key={c._id} value={c.name}>{c.name}</option>)}
@@ -91,7 +120,7 @@ export default function SparePartList() {
 
               <div className="flex flex-col gap-1">
                 <label className="text-sm text-gray-500">Product Group</label>
-                <SearchableSelect value={editForm.productGroup || ''} onChange={e => setEditForm(f => ({ ...f, productGroup: e.target.value, product: '' }))}
+                <SearchableSelect value={editForm.productGroup || ''} onChange={e => setEditForm(f => ({ ...f, productGroup: e.target.value }))}
                   disabled={!editForm.category}
                   className={`border border-gray-300 rounded px-2 py-2 text-sm bg-white ${!editForm.category ? 'opacity-50 cursor-not-allowed' : ''}`}>
                   <option value="">{editForm.category ? 'Select Group' : '— Select category first —'}</option>
@@ -99,15 +128,17 @@ export default function SparePartList() {
                 </SearchableSelect>
               </div>
 
-              <div className="flex flex-col gap-1">
-                <label className="text-sm text-gray-500">Product</label>
-                <SearchableSelect value={editForm.product || ''} onChange={e => setEditForm(f => ({ ...f, product: e.target.value }))}
-                  disabled={!editForm.productGroup}
-                  className={`border border-gray-300 rounded px-2 py-2 text-sm bg-white ${!editForm.productGroup ? 'opacity-50 cursor-not-allowed' : ''}`}>
-                  <option value="">{editForm.productGroup ? 'Select Product' : '— Select group first —'}</option>
-                  {filteredProducts.map(p => <option key={p._id} value={p.productName}>{p.productName}</option>)}
-                </SearchableSelect>
-              </div>
+              {[['serialised', 'Serialised'], ['returnable', 'Returnable'], ['repairable', 'Repairable']].map(([key, label]) => (
+                <div key={key} className="flex flex-col gap-1">
+                  <label className="text-sm text-gray-500">{label}</label>
+                  <SearchableSelect value={editForm[key] || ''} onChange={e => setEditForm(f => ({ ...f, [key]: e.target.value }))}
+                    className="border border-gray-300 rounded px-2 py-2 text-sm bg-white">
+                    <option value="">Select Yes / No</option>
+                    <option value="Yes">Yes</option>
+                    <option value="No">No</option>
+                  </SearchableSelect>
+                </div>
+              ))}
 
               <div className="flex flex-col gap-1 col-span-2">
                 <label className="text-sm text-gray-500">Description</label>

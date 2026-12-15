@@ -42,6 +42,7 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-crmuser}:${POSTGRES_PASSWORD:-changeme_strong_db_password}@postgres:5432/${POSTGRES_DB:-crm_vcare}
       REDIS_URL: redis://redis:6379
       PG_POOL_MAX: ${PG_POOL_MAX:-25}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://complaints.kajariabathware.in}
       JWT_SECRET: ${JWT_SECRET:-replace_with_a_long_random_secret_in_coolify}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-replace_with_another_long_random_secret}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1h}
