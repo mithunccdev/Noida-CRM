@@ -243,12 +243,11 @@ export default function Layout({ user, children, onLogout }) {
       )}
       {/* Sidebar */}
       <aside
-        className={`sidebar-scroll fixed md:static inset-y-0 left-0 z-40 flex flex-col overflow-y-auto transition-all duration-300 shadow-xl print:hidden pt-[max(env(safe-area-inset-top,0px),36px)] pb-[max(env(safe-area-inset-bottom,0px),16px)] md:pt-0 md:pb-0 ${
-          sidebarOpen ? 'w-72 translate-x-0' : 'w-0 -translate-x-full md:translate-x-0'
+        className={`sidebar-scroll fixed md:static inset-y-0 left-0 z-40 flex flex-col overflow-y-auto transition-all duration-300 shadow-xl print:hidden pt-[max(env(safe-area-inset-top,0px),36px)] pb-[max(env(safe-area-inset-bottom,0px),16px)] pl-[env(safe-area-inset-left,0px)] md:pt-0 md:pb-0 md:pl-0 ${
+          sidebarOpen ? 'w-[82vw] max-w-[288px] md:w-72 md:min-w-[288px] translate-x-0' : 'w-0 -translate-x-full md:translate-x-0'
         }`}
         style={{
           background: 'linear-gradient(180deg, #082348 0%, #0b2f61 60%, #0f3a75 100%)',
-          minWidth: sidebarOpen ? '288px' : '0',
           overflowX: 'hidden',
         }}
       >
@@ -287,25 +286,25 @@ export default function Layout({ user, children, onLogout }) {
       </aside>
 
       {/* Main content */}
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="flex-1 flex flex-col overflow-hidden min-w-0">
         {/* Top header */}
         <header
-          className="flex items-center justify-between px-4 md:px-5 pt-[max(env(safe-area-inset-top,0px),36px)] pb-3.5 md:pt-3 md:pb-3 shadow-sm border-b border-white/10 shrink-0 print:hidden"
+          className="flex items-center justify-between gap-2 px-3 sm:px-5 pt-[max(env(safe-area-inset-top,0px),36px)] pb-3.5 md:pt-3 md:pb-3 shadow-sm border-b border-white/10 shrink-0 print:hidden"
           style={{ background: 'linear-gradient(90deg, #082348 0%, #0d3670 100%)' }}
         >
-          <div className="flex items-center gap-3 md:gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="text-white/90 hover:text-white p-2 md:p-1.5 hover:bg-white/10 rounded-lg transition-colors"
+              className="text-white/90 hover:text-white p-2 md:p-1.5 hover:bg-white/10 rounded-lg transition-colors shrink-0"
               title="Toggle Sidebar"
             >
               <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/>
               </svg>
             </button>
-            <div>
-              <div className="text-white font-bold text-lg tracking-[0.2em] leading-none">KEROVIT</div>
-              <div className="text-sky-200/70 text-[11px] mt-0.5">Bathrooms you desire · CRM Portal</div>
+            <div className="min-w-0">
+              <div className="text-white font-bold text-base sm:text-lg tracking-[0.16em] sm:tracking-[0.2em] leading-none truncate">KEROVIT</div>
+              <div className="text-sky-200/70 text-[11px] mt-0.5 hidden sm:block truncate">Bathrooms you desire · CRM Portal</div>
             </div>
           </div>
           <div className="flex items-center gap-2.5">
@@ -337,8 +336,8 @@ export default function Layout({ user, children, onLogout }) {
         </header>
 
         {/* Page content */}
-        <main className="flex-1 overflow-y-auto p-5 md:p-6 bg-[#f3f5f9] print:p-0 print:overflow-visible print:bg-white">
-          <div className="max-w-[1600px] mx-auto">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 sm:p-5 md:p-6 bg-[#f3f5f9] print:p-0 print:overflow-visible print:bg-white">
+          <div className="max-w-[1600px] mx-auto min-w-0">
             {children}
           </div>
         </main>
