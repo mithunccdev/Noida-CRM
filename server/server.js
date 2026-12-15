@@ -145,8 +145,7 @@ const Complaint = db.collection('complaints', {
 
 const Product = db.collection('products', {
   uniqueFields: ['modelNo'],
-  compositeUnique: [['productName', 'category']],
-  requiredFields: ['productName'],
+  requiredFields: ['productName', 'modelNo'],
   defaults: { status: 'Active' },
 });
 
@@ -159,8 +158,7 @@ const normalizeYesNoFlag = (val) => {
 
 const SparePart = db.collection('spareparts', {
   uniqueFields: ['sparePartCode'],
-  compositeUnique: [['sparePartName', 'category']],
-  requiredFields: ['sparePartName'],
+  requiredFields: ['sparePartName', 'sparePartCode'],
   defaults: { status: 'Active' },
   beforeCreate: async (doc) => {
     for (const key of ['serialised', 'returnable', 'repairable']) {
