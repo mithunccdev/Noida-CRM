@@ -27,7 +27,7 @@ In your DNS provider for `kajariabathware.in`, add an **A record**:
    - `https://complaints.kajariabathware.in:5000`
    - Ensure **HTTPS / Let's Encrypt SSL** is enabled.
 6. Click **Deploy**.
-   - `app` runs **2 replicas** by default (`deploy.replicas: 2` in `docker-compose.yml`), sharing PostgreSQL and Redis. (On a small 1–2 GB RAM VPS, you may reduce `replicas: 1` if needed.)
+   - Coolify builds and starts `postgres`, `redis`, and `app` with healthchecks enabled.
 
 ## Step 3: Health Check & First Login
 - Health check URL: `GET https://complaints.kajariabathware.in/api/health`
