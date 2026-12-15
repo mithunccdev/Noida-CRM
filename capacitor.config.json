@@ -3,6 +3,9 @@
   "appName": "Kerovit VCare CRM",
   "webDir": "dist",
   "server": {
-    "androidScheme": "https"
+    "url": "https://complaints.kajariabathware.in",
+    "androidScheme": "https",
+    "cleartext": false,
+    "errorPath": "offline.html"
   }
 }
