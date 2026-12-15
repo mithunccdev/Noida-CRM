@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Kerovit VCare CRM</string>
+    <string name="title_activity_main">Kerovit VCare CRM</string>
+    <string name="package_name">in.kajariabathware.vcare</string>
+    <string name="custom_url_scheme">in.kajariabathware.vcare</string>
+</resources>

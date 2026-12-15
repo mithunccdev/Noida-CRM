@@ -154,7 +154,7 @@ function NavIcon({ type }) {
 }
 
 export default function Layout({ user, children, onLogout }) {
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [sidebarOpen, setSidebarOpen] = useState(() => typeof window !== 'undefined' ? window.innerWidth >= 768 : true)
   const [expandedItems, setExpandedItems] = useState({})
   const navigate = useNavigate()
   const location = useLocation()
@@ -213,7 +213,12 @@ export default function Layout({ user, children, onLogout }) {
     return (
       <button
         key={item.path}
-        onClick={() => navigate(item.path)}
+        onClick={() => {
+          navigate(item.path)
+          if (typeof window !== 'undefined' && window.innerWidth < 768) {
+            setSidebarOpen(false)
+          }
+        }}
         className={`w-full flex items-center gap-3 ${paddingLeft} py-2.5 text-[13.5px] transition-colors text-left ${
           isActive(item.path)
             ? 'text-white bg-white/15 font-medium border-l-3 border-sky-400'
@@ -229,9 +234,18 @@ export default function Layout({ user, children, onLogout }) {
 
   return (
     <div className="flex h-screen overflow-hidden bg-[#f3f5f9] print:h-auto print:overflow-visible print:bg-white">
+      {/* Mobile backdrop */}
+      {sidebarOpen && (
+        <div
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 bg-black/40 z-30 md:hidden print:hidden"
+        />
+      )}
       {/* Sidebar */}
       <aside
-        className={`sidebar-scroll flex flex-col overflow-y-auto transition-all duration-300 shadow-xl print:hidden ${sidebarOpen ? 'w-72' : 'w-0'}`}
+        className={`sidebar-scroll fixed md:static inset-y-0 left-0 z-40 flex flex-col overflow-y-auto transition-all duration-300 shadow-xl print:hidden ${
+          sidebarOpen ? 'w-72 translate-x-0' : 'w-0 -translate-x-full md:translate-x-0'
+        }`}
         style={{
           background: 'linear-gradient(180deg, #082348 0%, #0b2f61 60%, #0f3a75 100%)',
           minWidth: sidebarOpen ? '288px' : '0',

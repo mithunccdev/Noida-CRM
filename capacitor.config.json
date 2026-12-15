@@ -1,0 +1,8 @@
+{
+  "appId": "in.kajariabathware.vcare",
+  "appName": "Kerovit VCare CRM",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

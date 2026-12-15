@@ -43,17 +43,21 @@ const JWT_REFRESH_SECRET = !isWeakOrPlaceholder(rawRefreshSecret)
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '1h';
 const JWT_REFRESH_EXPIRES_IN = process.env.JWT_REFRESH_EXPIRES_IN || '7d';
 
-const allowedOrigins = (process.env.CORS_ORIGINS || '')
-  .split(',')
-  .map(o => o.trim())
-  .filter(Boolean);
+const CAPACITOR_ORIGINS = ['https://localhost', 'http://localhost', 'capacitor://localhost'];
+const allowedOrigins = Array.from(new Set([
+  ...CAPACITOR_ORIGINS,
+  ...(process.env.CORS_ORIGINS || '')
+    .split(',')
+    .map(o => o.trim())
+    .filter(Boolean),
+]));
 
 app.set('trust proxy', 1);
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(compression());
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
+    if (!origin || !(process.env.CORS_ORIGINS || '').trim() || allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
     return callback(new Error('CORS policy: Origin not allowed'));
