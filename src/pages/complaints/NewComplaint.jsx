@@ -315,10 +315,12 @@ export default function NewComplaint() {
         </div>
 
         {/* Row 6 */}
-        <div className="grid grid-cols-4 gap-6 mb-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-5">
           <div className="flex flex-col gap-1">
             <label className="text-sm text-gray-500">Product Category</label>
-            <SearchableSelect value={form.productCategory} onChange={e => { set('productCategory', e.target.value); set('productGroup', '') }}
+            <SearchableSelect
+              value={form.productCategory}
+              onChange={e => setForm(f => ({ ...f, productCategory: e.target.value, productGroup: '', productModel: '', productName: '' }))}
               className="border border-gray-300 rounded px-2 py-2 text-sm bg-white">
               <option value="">Select</option>
               {categories.map(c => <option key={c._id} value={c.name}>{c.name}</option>)}
@@ -326,7 +328,9 @@ export default function NewComplaint() {
           </div>
           <div className="flex flex-col gap-1">
             <label className="text-sm text-gray-500">Product Group</label>
-            <SearchableSelect value={form.productGroup} onChange={e => set('productGroup', e.target.value)}
+            <SearchableSelect
+              value={form.productGroup}
+              onChange={e => setForm(f => ({ ...f, productGroup: e.target.value, productModel: '', productName: '' }))}
               disabled={!form.productCategory}
               className={`border border-gray-300 rounded px-2 py-2 text-sm bg-white ${!form.productCategory ? 'opacity-50 cursor-not-allowed' : ''}`}>
               <option value="">{form.productCategory ? 'Select Group' : '— Select category first —'}</option>
@@ -346,7 +350,9 @@ export default function NewComplaint() {
               className={`border border-gray-300 rounded px-2 py-2 text-sm bg-white ${!form.productGroup ? 'opacity-50 cursor-not-allowed' : ''}`}>
               <option value="">{form.productGroup ? 'Select Model No / SKU' : '— Select group first —'}</option>
               {getProducts(form.productCategory, form.productGroup).map(p => (
-                <option key={p._id} value={p.modelNo || p.productName}>{p.modelNo || p.productName}</option>
+                <option key={p._id} value={p.modelNo || p.productName}>
+                  {p.modelNo ? `${p.modelNo} — ${p.productName}` : p.productName}
+                </option>
               ))}
             </SearchableSelect>
           </div>

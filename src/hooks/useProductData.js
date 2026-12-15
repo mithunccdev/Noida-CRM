@@ -36,17 +36,26 @@ export function useProductData() {
       .finally(() => setLoadingProductData(false))
   }, [])
 
+  const norm = (v) => String(v || '').trim().toLowerCase()
+
   /** Returns groups that belong to the given category name */
   const getGroups = (categoryName) => {
     if (!categoryName) return []
-    return allGroups.filter(g => g.category === categoryName)
+    const target = norm(categoryName)
+    return allGroups.filter(g => norm(g.category) === target)
   }
 
-  /** Returns products that match the selected category & group. */
+  /** Returns products that match the selected category & group (case/whitespace insensitive). */
   const getProducts = (categoryName, groupName) => {
     let list = allProducts
-    if (categoryName) list = list.filter(p => p.category === categoryName)
-    if (groupName) list = list.filter(p => p.productGroup === groupName)
+    if (categoryName) {
+      const cTarget = norm(categoryName)
+      list = list.filter(p => norm(p.category) === cTarget)
+    }
+    if (groupName) {
+      const gTarget = norm(groupName)
+      list = list.filter(p => norm(p.productGroup) === gTarget)
+    }
     return list
   }
 
